@@ -18,15 +18,19 @@
       ad_storage: "denied", ad_user_data: "denied", ad_personalization: "denied",
       wait_for_update: 500,
     });
-    // Google Tag Manager, only when a container ID is configured
-    (function (id) {
-      if (!id) return;
+    // Google Tag Manager is loaded only after the visitor allows analytics ("basic" consent mode):
+    // nothing, not even a cookieless ping, reaches Google before that. app.js calls loadGTM() on "Allow".
+    window.loadGTM = function () {
+      var id = window.APP_CONFIG.gtmId;
+      if (!id || window.__gtmLoaded) return;
+      window.__gtmLoaded = true;
       dataLayer.push({ "gtm.start": new Date().getTime(), event: "gtm.js" });
       var s = document.createElement("script");
       s.async = true;
       s.src = "https://www.googletagmanager.com/gtm.js?id=" + encodeURIComponent(id);
       document.head.appendChild(s);
-    })(window.APP_CONFIG.gtmId);
+    };
+    if (stored === "granted") window.loadGTM();
   </script>
 </head>
 <body>
