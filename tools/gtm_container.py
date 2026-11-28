@@ -15,6 +15,8 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+# The owner's GTM container (public identifiers; GTM's importer looks these up)
+ACCOUNT_ID, CONTAINER_ID, PUBLIC_ID = "6408691459", "289209799", "GTM-M9F4VMMJ"
 
 EVENTS = ["virtual_page_view", "consent_updated", "question_asked", "answer_received", "answer_rated",
           "doc_link_clicked", "explain_more_clicked", "quiz_started", "quiz_answered", "quiz_completed", "error_shown"]
@@ -57,14 +59,22 @@ def container(measurement_id: str) -> dict:
         "firingTriggerId": ["10"],
         "tagFiringOption": "ONCE_PER_EVENT",
     }
+    ids = {"accountId": ACCOUNT_ID, "containerId": CONTAINER_ID}
+    for entity in [google_tag, event_tag, trigger, *variables]:
+        entity.update(ids)
+        entity.setdefault("fingerprint", "0")
     return {
         "exportFormatVersion": 2,
         "exportTime": "2026-11-28 00:00:00",
         "containerVersion": {
+            **ids,
+            "containerVersionId": "0",
+            "container": {**ids, "name": "pl300-study-coach", "publicId": PUBLIC_ID,
+                          "usageContext": ["WEB"], "fingerprint": "0"},
             "tag": [google_tag, event_tag],
             "trigger": [trigger],
             "variable": variables,
-            "builtInVariable": [{"type": "EVENT", "name": "Event"}],
+            "builtInVariable": [{**ids, "type": "EVENT", "name": "Event"}],
         },
     }
 
