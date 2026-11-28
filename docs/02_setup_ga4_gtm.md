@@ -40,7 +40,7 @@ In the BigQuery Sandbox, tables expire after 60 days: the analysis step keeps a 
 | GA4 property | PL-300 Study Coach, property `566099149` (Vietnam time, VND) |
 | Web stream | `pl300-web`, measurement ID `G-RPZ31H43E2`; enhanced measurement without history page changes, site search or form interactions |
 | Custom definitions | 7 event dimensions, 5 event metrics (`latency_ms`, `time_to_answer_ms` in milliseconds) |
-| GTM container | `GTM-M9F4VMMJ`, version 2 published (2 tags, 1 trigger, 26 Data Layer Variables) |
+| GTM container | `GTM-M9F4VMMJ`, version 3 published (2 tags, 1 trigger, 27 Data Layer Variables; v3 adds the account events and `method`) |
 | Consent | basic consent mode: `site/index.html` loads GTM only after the visitor clicks *Allow*, so nothing reaches Google before consent |
 | BigQuery | daily export to Google Cloud project `pl300-study-coach` (BigQuery Sandbox, no billing account, US); dataset `analytics_566099149` |
 
@@ -49,3 +49,9 @@ Verified on the live site: no request to Google before *Allow*; after it, `quiz_
 
 **Costs: none.** No billing account is linked to the Cloud project, so BigQuery runs as the Sandbox
 (10 GB storage, 1 TB queries a month, tables expire after 60 days) and streaming export is unavailable by design.
+
+GTM's *Container quality* panel flags two items, both expected:
+- **0% consent rate.** The app never asks for ad consent, so the `ad_*` signals stay denied on purpose.
+- **Only one administrator.** This is a one-person portfolio account.
+
+Re-importing the generated file: always choose **Merge -> Overwrite conflicting**. *Overwrite* would delete GTM's built-in variables.
