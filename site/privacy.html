@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Privacy - PL-300 Study Coach</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top"><a class="brand" href="./">PL-300 Study Coach</a></header>
+  <main>
+    <h1>Privacy</h1>
+    <p class="muted">Last updated 28 November 2026</p>
+
+    <h2>Who runs this site</h2>
+    <p>PL-300 Study Coach is a personal, non-commercial portfolio project by Vu Hong Vi.
+      Contact: through the <a href="https://github.com/VuHongVi/pl300-study-coach/issues">project's GitHub issues</a>.</p>
+
+    <h2>What is stored, and why</h2>
+    <ul>
+      <li><strong>Account.</strong> If you sign in with Google, the app receives your Google account ID, name and email address
+        (scopes <code>openid</code>, <code>email</code>, <code>profile</code>) only to keep your progress across devices.
+        The trial mode creates an anonymous account with no personal data.</li>
+      <li><strong>Study data.</strong> Your quiz answers (right or wrong, time taken), flagged questions and the questions you ask
+        the AI coach with its answers, stored in a Supabase database (Singapore). Each user can read only their own rows.</li>
+      <li><strong>Analytics, only if you allow it.</strong> Google Analytics 4 receives usage events (page views, ratings,
+        quiz scores, answer latency). It never receives the text of your questions or answers, your name or your email.</li>
+    </ul>
+
+    <h2>AI providers</h2>
+    <p>The text of a question you ask the coach is sent to an AI model provider (Google Gemini, or a fallback provider)
+      to produce the answer. Do not include personal or confidential information in questions.</p>
+
+    <h2>Sharing</h2>
+    <p>Data is not sold or shared with anyone. Aggregated, anonymous statistics may appear in the project's public analysis.</p>
+
+    <h2>Your choices</h2>
+    <ul>
+      <li>Change your analytics choice at any time from the About page.</li>
+      <li>Ask for your account and all its data to be deleted through the project's GitHub issues;
+        deleting the account removes every row linked to it.</li>
+    </ul>
+  </main>
+</body>
+</html>
