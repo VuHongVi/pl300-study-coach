@@ -458,6 +458,96 @@
                     "value": "{{DLV - method}}"
                   }
                 ]
+              },
+              {
+                "type": "MAP",
+                "map": [
+                  {
+                    "type": "TEMPLATE",
+                    "key": "parameter",
+                    "value": "question_type"
+                  },
+                  {
+                    "type": "TEMPLATE",
+                    "key": "parameterValue",
+                    "value": "{{DLV - question_type}}"
+                  }
+                ]
+              },
+              {
+                "type": "MAP",
+                "map": [
+                  {
+                    "type": "TEMPLATE",
+                    "key": "parameter",
+                    "value": "module"
+                  },
+                  {
+                    "type": "TEMPLATE",
+                    "key": "parameterValue",
+                    "value": "{{DLV - module}}"
+                  }
+                ]
+              },
+              {
+                "type": "MAP",
+                "map": [
+                  {
+                    "type": "TEMPLATE",
+                    "key": "parameter",
+                    "value": "quiz_mode"
+                  },
+                  {
+                    "type": "TEMPLATE",
+                    "key": "parameterValue",
+                    "value": "{{DLV - quiz_mode}}"
+                  }
+                ]
+              },
+              {
+                "type": "MAP",
+                "map": [
+                  {
+                    "type": "TEMPLATE",
+                    "key": "parameter",
+                    "value": "pool"
+                  },
+                  {
+                    "type": "TEMPLATE",
+                    "key": "parameterValue",
+                    "value": "{{DLV - pool}}"
+                  }
+                ]
+              },
+              {
+                "type": "MAP",
+                "map": [
+                  {
+                    "type": "TEMPLATE",
+                    "key": "parameter",
+                    "value": "passed"
+                  },
+                  {
+                    "type": "TEMPLATE",
+                    "key": "parameterValue",
+                    "value": "{{DLV - passed}}"
+                  }
+                ]
+              },
+              {
+                "type": "MAP",
+                "map": [
+                  {
+                    "type": "TEMPLATE",
+                    "key": "parameter",
+                    "value": "flagged"
+                  },
+                  {
+                    "type": "TEMPLATE",
+                    "key": "parameterValue",
+                    "value": "{{DLV - flagged}}"
+                  }
+                ]
               }
             ]
           }
@@ -488,7 +578,7 @@
               {
                 "type": "TEMPLATE",
                 "key": "arg1",
-                "value": "^(virtual_page_view|consent_updated|question_asked|answer_received|answer_rated|doc_link_clicked|explain_more_clicked|quiz_started|quiz_answered|quiz_completed|error_shown|sign_up|login_started|login|progress_deleted)$"
+                "value": "^(virtual_page_view|consent_updated|question_asked|answer_received|answer_rated|doc_link_clicked|explain_more_clicked|quiz_started|quiz_answered|quiz_completed|error_shown|sign_up|login_started|login|progress_deleted|question_flagged)$"
               }
             ]
           }
@@ -1168,6 +1258,156 @@
             "type": "TEMPLATE",
             "key": "name",
             "value": "method"
+          }
+        ],
+        "accountId": "6408691459",
+        "containerId": "289209799",
+        "fingerprint": "0"
+      },
+      {
+        "variableId": "127",
+        "name": "DLV - question_type",
+        "type": "v",
+        "parameter": [
+          {
+            "type": "INTEGER",
+            "key": "dataLayerVersion",
+            "value": "2"
+          },
+          {
+            "type": "BOOLEAN",
+            "key": "setDefaultValue",
+            "value": "false"
+          },
+          {
+            "type": "TEMPLATE",
+            "key": "name",
+            "value": "question_type"
+          }
+        ],
+        "accountId": "6408691459",
+        "containerId": "289209799",
+        "fingerprint": "0"
+      },
+      {
+        "variableId": "128",
+        "name": "DLV - module",
+        "type": "v",
+        "parameter": [
+          {
+            "type": "INTEGER",
+            "key": "dataLayerVersion",
+            "value": "2"
+          },
+          {
+            "type": "BOOLEAN",
+            "key": "setDefaultValue",
+            "value": "false"
+          },
+          {
+            "type": "TEMPLATE",
+            "key": "name",
+            "value": "module"
+          }
+        ],
+        "accountId": "6408691459",
+        "containerId": "289209799",
+        "fingerprint": "0"
+      },
+      {
+        "variableId": "129",
+        "name": "DLV - quiz_mode",
+        "type": "v",
+        "parameter": [
+          {
+            "type": "INTEGER",
+            "key": "dataLayerVersion",
+            "value": "2"
+          },
+          {
+            "type": "BOOLEAN",
+            "key": "setDefaultValue",
+            "value": "false"
+          },
+          {
+            "type": "TEMPLATE",
+            "key": "name",
+            "value": "quiz_mode"
+          }
+        ],
+        "accountId": "6408691459",
+        "containerId": "289209799",
+        "fingerprint": "0"
+      },
+      {
+        "variableId": "130",
+        "name": "DLV - pool",
+        "type": "v",
+        "parameter": [
+          {
+            "type": "INTEGER",
+            "key": "dataLayerVersion",
+            "value": "2"
+          },
+          {
+            "type": "BOOLEAN",
+            "key": "setDefaultValue",
+            "value": "false"
+          },
+          {
+            "type": "TEMPLATE",
+            "key": "name",
+            "value": "pool"
+          }
+        ],
+        "accountId": "6408691459",
+        "containerId": "289209799",
+        "fingerprint": "0"
+      },
+      {
+        "variableId": "131",
+        "name": "DLV - passed",
+        "type": "v",
+        "parameter": [
+          {
+            "type": "INTEGER",
+            "key": "dataLayerVersion",
+            "value": "2"
+          },
+          {
+            "type": "BOOLEAN",
+            "key": "setDefaultValue",
+            "value": "false"
+          },
+          {
+            "type": "TEMPLATE",
+            "key": "name",
+            "value": "passed"
+          }
+        ],
+        "accountId": "6408691459",
+        "containerId": "289209799",
+        "fingerprint": "0"
+      },
+      {
+        "variableId": "132",
+        "name": "DLV - flagged",
+        "type": "v",
+        "parameter": [
+          {
+            "type": "INTEGER",
+            "key": "dataLayerVersion",
+            "value": "2"
+          },
+          {
+            "type": "BOOLEAN",
+            "key": "setDefaultValue",
+            "value": "false"
+          },
+          {
+            "type": "TEMPLATE",
+            "key": "name",
+            "value": "flagged"
           }
         ],
         "accountId": "6408691459",
