@@ -2,6 +2,19 @@
   "exportFormatVersion": 2,
   "exportTime": "2026-11-28 00:00:00",
   "containerVersion": {
+    "accountId": "6408691459",
+    "containerId": "289209799",
+    "containerVersionId": "0",
+    "container": {
+      "accountId": "6408691459",
+      "containerId": "289209799",
+      "name": "pl300-study-coach",
+      "publicId": "GTM-M9F4VMMJ",
+      "usageContext": [
+        "WEB"
+      ],
+      "fingerprint": "0"
+    },
     "tag": [
       {
         "tagId": "1",
@@ -17,7 +30,10 @@
         "firingTriggerId": [
           "2147479553"
         ],
-        "tagFiringOption": "ONCE_PER_EVENT"
+        "tagFiringOption": "ONCE_PER_EVENT",
+        "accountId": "6408691459",
+        "containerId": "289209799",
+        "fingerprint": "0"
       },
       {
         "tagId": "2",
@@ -434,7 +450,10 @@
         "firingTriggerId": [
           "10"
         ],
-        "tagFiringOption": "ONCE_PER_EVENT"
+        "tagFiringOption": "ONCE_PER_EVENT",
+        "accountId": "6408691459",
+        "containerId": "289209799",
+        "fingerprint": "0"
       }
     ],
     "trigger": [
@@ -458,7 +477,10 @@
               }
             ]
           }
-        ]
+        ],
+        "accountId": "6408691459",
+        "containerId": "289209799",
+        "fingerprint": "0"
       }
     ],
     "variable": [
@@ -482,7 +504,10 @@
             "key": "name",
             "value": "app_version"
           }
-        ]
+        ],
+        "accountId": "6408691459",
+        "containerId": "289209799",
+        "fingerprint": "0"
       },
       {
         "variableId": "101",
@@ -504,7 +529,10 @@
             "key": "name",
             "value": "page_path"
           }
-        ]
+        ],
+        "accountId": "6408691459",
+        "containerId": "289209799",
+        "fingerprint": "0"
       },
       {
         "variableId": "102",
@@ -526,7 +554,10 @@
             "key": "name",
             "value": "page_title"
           }
-        ]
+        ],
+        "accountId": "6408691459",
+        "containerId": "289209799",
+        "fingerprint": "0"
       },
       {
         "variableId": "103",
@@ -548,7 +579,10 @@
             "key": "name",
             "value": "analytics_consent"
           }
-        ]
+        ],
+        "accountId": "6408691459",
+        "containerId": "289209799",
+        "fingerprint": "0"
       },
       {
         "variableId": "104",
@@ -570,7 +604,10 @@
             "key": "name",
             "value": "question_length"
           }
-        ]
+        ],
+        "accountId": "6408691459",
+        "containerId": "289209799",
+        "fingerprint": "0"
       },
       {
         "variableId": "105",
@@ -592,7 +629,10 @@
             "key": "name",
             "value": "question_index"
           }
-        ]
+        ],
+        "accountId": "6408691459",
+        "containerId": "289209799",
+        "fingerprint": "0"
       },
       {
         "variableId": "106",
@@ -614,7 +654,10 @@
             "key": "name",
             "value": "skill_area"
           }
-        ]
+        ],
+        "accountId": "6408691459",
+        "containerId": "289209799",
+        "fingerprint": "0"
       },
       {
         "variableId": "107",
@@ -636,7 +679,10 @@
             "key": "name",
             "value": "provider"
           }
-        ]
+        ],
+        "accountId": "6408691459",
+        "containerId": "289209799",
+        "fingerprint": "0"
       },
       {
         "variableId": "108",
@@ -658,7 +704,10 @@
             "key": "name",
             "value": "model"
           }
-        ]
+        ],
+        "accountId": "6408691459",
+        "containerId": "289209799",
+        "fingerprint": "0"
       },
       {
         "variableId": "109",
@@ -680,7 +729,10 @@
             "key": "name",
             "value": "latency_ms"
           }
-        ]
+        ],
+        "accountId": "6408691459",
+        "containerId": "289209799",
+        "fingerprint": "0"
       },
       {
         "variableId": "110",
@@ -702,7 +754,10 @@
             "key": "name",
             "value": "answer_length"
           }
-        ]
+        ],
+        "accountId": "6408691459",
+        "containerId": "289209799",
+        "fingerprint": "0"
       },
       {
         "variableId": "111",
@@ -724,7 +779,10 @@
             "key": "name",
             "value": "doc_links"
           }
-        ]
+        ],
+        "accountId": "6408691459",
+        "containerId": "289209799",
+        "fingerprint": "0"
       },
       {
         "variableId": "112",
@@ -746,7 +804,10 @@
             "key": "name",
             "value": "input_tokens"
           }
-        ]
+        ],
+        "accountId": "6408691459",
+        "containerId": "289209799",
+        "fingerprint": "0"
       },
       {
         "variableId": "113",
@@ -768,7 +829,10 @@
             "key": "name",
             "value": "output_tokens"
           }
-        ]
+        ],
+        "accountId": "6408691459",
+        "containerId": "289209799",
+        "fingerprint": "0"
       },
       {
         "variableId": "114",
@@ -790,7 +854,10 @@
             "key": "name",
             "value": "is_fallback"
           }
-        ]
+        ],
+        "accountId": "6408691459",
+        "containerId": "289209799",
+        "fingerprint": "0"
       },
       {
         "variableId": "115",
@@ -812,7 +879,10 @@
             "key": "name",
             "value": "rating"
           }
-        ]
+        ],
+        "accountId": "6408691459",
+        "containerId": "289209799",
+        "fingerprint": "0"
       },
       {
         "variableId": "116",
@@ -834,7 +904,10 @@
             "key": "name",
             "value": "link_domain"
           }
-        ]
+        ],
+        "accountId": "6408691459",
+        "containerId": "289209799",
+        "fingerprint": "0"
       },
       {
         "variableId": "117",
@@ -856,7 +929,10 @@
             "key": "name",
             "value": "link_path"
           }
-        ]
+        ],
+        "accountId": "6408691459",
+        "containerId": "289209799",
+        "fingerprint": "0"
       },
       {
         "variableId": "118",
@@ -878,7 +954,10 @@
             "key": "name",
             "value": "quiz_length"
           }
-        ]
+        ],
+        "accountId": "6408691459",
+        "containerId": "289209799",
+        "fingerprint": "0"
       },
       {
         "variableId": "119",
@@ -900,7 +979,10 @@
             "key": "name",
             "value": "difficulty"
           }
-        ]
+        ],
+        "accountId": "6408691459",
+        "containerId": "289209799",
+        "fingerprint": "0"
       },
       {
         "variableId": "120",
@@ -922,7 +1004,10 @@
             "key": "name",
             "value": "is_correct"
           }
-        ]
+        ],
+        "accountId": "6408691459",
+        "containerId": "289209799",
+        "fingerprint": "0"
       },
       {
         "variableId": "121",
@@ -944,7 +1029,10 @@
             "key": "name",
             "value": "time_to_answer_ms"
           }
-        ]
+        ],
+        "accountId": "6408691459",
+        "containerId": "289209799",
+        "fingerprint": "0"
       },
       {
         "variableId": "122",
@@ -966,7 +1054,10 @@
             "key": "name",
             "value": "question_id"
           }
-        ]
+        ],
+        "accountId": "6408691459",
+        "containerId": "289209799",
+        "fingerprint": "0"
       },
       {
         "variableId": "123",
@@ -988,7 +1079,10 @@
             "key": "name",
             "value": "score"
           }
-        ]
+        ],
+        "accountId": "6408691459",
+        "containerId": "289209799",
+        "fingerprint": "0"
       },
       {
         "variableId": "124",
@@ -1010,7 +1104,10 @@
             "key": "name",
             "value": "duration_ms"
           }
-        ]
+        ],
+        "accountId": "6408691459",
+        "containerId": "289209799",
+        "fingerprint": "0"
       },
       {
         "variableId": "125",
@@ -1032,11 +1129,16 @@
             "key": "name",
             "value": "error_type"
           }
-        ]
+        ],
+        "accountId": "6408691459",
+        "containerId": "289209799",
+        "fingerprint": "0"
       }
     ],
     "builtInVariable": [
       {
+        "accountId": "6408691459",
+        "containerId": "289209799",
         "type": "EVENT",
         "name": "Event"
       }
