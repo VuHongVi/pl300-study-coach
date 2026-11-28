@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PL-300 Study Coach</title>
+  <meta name="description" content="An AI study coach for the Microsoft PL-300 (Power BI Data Analyst) exam, answering from Microsoft Learn.">
+  <link rel="stylesheet" href="style.css">
+  <script src="config.js"></script>
+  <script>
+    // Consent Mode v2: everything denied until the visitor chooses (see docs/01_tracking_plan.md, rule 4).
+    window.dataLayer = window.dataLayer || [];
+    function gtag() { dataLayer.push(arguments); }
+    var stored = null;
+    try { stored = localStorage.getItem("analytics_consent"); } catch (e) {}
+    gtag("consent", "default", {
+      analytics_storage: stored === "granted" ? "granted" : "denied",
+      ad_storage: "denied", ad_user_data: "denied", ad_personalization: "denied",
+      wait_for_update: 500,
+    });
+    // Google Tag Manager, only when a container ID is configured
+    (function (id) {
+      if (!id) return;
+      dataLayer.push({ "gtm.start": new Date().getTime(), event: "gtm.js" });
+      var s = document.createElement("script");
+      s.async = true;
+      s.src = "https://www.googletagmanager.com/gtm.js?id=" + encodeURIComponent(id);
+      document.head.appendChild(s);
+    })(window.APP_CONFIG.gtmId);
+  </script>
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="#/ask">PL-300 Study Coach</a>
+    <nav>
+      <a href="#/ask" data-view="ask">Ask</a>
+      <a href="#/quiz" data-view="quiz">Quiz</a>
+      <a href="#/progress" data-view="progress">Progress</a>
+      <a href="#/about" data-view="about">About</a>
+    </nav>
+  </header>
+
+  <main>
+    <section id="view-ask" class="view">
+      <h1>Ask about Power BI and the PL-300 exam</h1>
+      <p class="muted">Answers come from Microsoft Learn, with links to the pages they use.</p>
+      <div id="chat" class="chat" aria-live="polite"></div>
+      <form id="ask-form" class="ask-form">
+        <label for="question" class="sr-only">Your question</label>
+        <textarea id="question" rows="3" maxlength="2000" placeholder="e.g. When should I use a calculated column instead of a measure?" required></textarea>
+        <button type="submit">Ask</button>
+      </form>
+    </section>
+
+    <section id="view-quiz" class="view" hidden>
+      <h1>Quiz</h1>
+      <p class="muted">Week 1 demo: five fixed questions to test the tracking. AI-generated quizzes by skill area arrive in week 3.</p>
+      <div id="quiz"></div>
+    </section>
+
+    <section id="view-progress" class="view" hidden>
+      <h1>Progress</h1>
+      <p class="muted">Your accuracy by PL-300 skill area, from the analytics data. The dashboard arrives in week 6.</p>
+    </section>
+
+    <section id="view-about" class="view" hidden>
+      <h1>About</h1>
+      <p>A portfolio project: an AI study coach for PL-300, and a full tracking pipeline
+        (Google Tag Manager &rarr; GA4 &rarr; BigQuery &rarr; Looker Studio) that measures both the learning and the coach.</p>
+      <p>No question or answer text is sent to analytics &mdash; only lengths, timings, ratings and the skill area.</p>
+      <p><a href="#" id="consent-reopen">Change analytics consent</a></p>
+    </section>
+  </main>
+
+  <div id="consent" class="consent" hidden>
+    <p>This site uses Google Analytics to measure how the study coach is used (no question or answer text is collected).
+      Allow analytics?</p>
+    <div class="consent-actions">
+      <button id="consent-accept">Allow</button>
+      <button id="consent-decline" class="secondary">Decline</button>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
