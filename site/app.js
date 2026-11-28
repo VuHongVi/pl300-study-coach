@@ -18,6 +18,7 @@
     try { localStorage.setItem("analytics_consent", value); } catch (e) { /* private mode: ask again next time */ }
     gtag("consent", "update", { analytics_storage: value });
     track("consent_updated", { analytics_consent: value });
+    if (value === "granted") window.loadGTM();  // GTM replays the dataLayer pushed so far
     banner.hidden = true;
   }
   if (!storedConsent()) banner.hidden = false;
