@@ -11,7 +11,7 @@
           {
             "type": "TEMPLATE",
             "key": "tagId",
-            "value": "G-XXXXXXXXXX"
+            "value": "G-RPZ31H43E2"
           }
         ],
         "firingTriggerId": [
@@ -32,7 +32,7 @@
           {
             "type": "TEMPLATE",
             "key": "measurementIdOverride",
-            "value": "G-XXXXXXXXXX"
+            "value": "G-RPZ31H43E2"
           },
           {
             "type": "LIST",
