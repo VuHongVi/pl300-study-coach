@@ -19,11 +19,12 @@ ROOT = Path(__file__).resolve().parents[1]
 ACCOUNT_ID, CONTAINER_ID, PUBLIC_ID = "6408691459", "289209799", "GTM-M9F4VMMJ"
 
 EVENTS = ["virtual_page_view", "consent_updated", "question_asked", "answer_received", "answer_rated",
-          "doc_link_clicked", "explain_more_clicked", "quiz_started", "quiz_answered", "quiz_completed", "error_shown"]
+          "doc_link_clicked", "explain_more_clicked", "quiz_started", "quiz_answered", "quiz_completed", "error_shown",
+          "sign_up", "login_started", "login", "progress_deleted"]
 PARAMS = ["app_version", "page_path", "page_title", "analytics_consent", "question_length", "question_index",
           "skill_area", "provider", "model", "latency_ms", "answer_length", "doc_links", "input_tokens",
           "output_tokens", "is_fallback", "rating", "link_domain", "link_path", "quiz_length", "difficulty",
-          "is_correct", "time_to_answer_ms", "question_id", "score", "duration_ms", "error_type"]
+          "is_correct", "time_to_answer_ms", "question_id", "score", "duration_ms", "error_type", "method"]
 
 
 def t(key: str, value: str) -> dict:

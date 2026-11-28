@@ -443,6 +443,21 @@
                     "value": "{{DLV - error_type}}"
                   }
                 ]
+              },
+              {
+                "type": "MAP",
+                "map": [
+                  {
+                    "type": "TEMPLATE",
+                    "key": "parameter",
+                    "value": "method"
+                  },
+                  {
+                    "type": "TEMPLATE",
+                    "key": "parameterValue",
+                    "value": "{{DLV - method}}"
+                  }
+                ]
               }
             ]
           }
@@ -473,7 +488,7 @@
               {
                 "type": "TEMPLATE",
                 "key": "arg1",
-                "value": "^(virtual_page_view|consent_updated|question_asked|answer_received|answer_rated|doc_link_clicked|explain_more_clicked|quiz_started|quiz_answered|quiz_completed|error_shown)$"
+                "value": "^(virtual_page_view|consent_updated|question_asked|answer_received|answer_rated|doc_link_clicked|explain_more_clicked|quiz_started|quiz_answered|quiz_completed|error_shown|sign_up|login_started|login|progress_deleted)$"
               }
             ]
           }
@@ -1128,6 +1143,31 @@
             "type": "TEMPLATE",
             "key": "name",
             "value": "error_type"
+          }
+        ],
+        "accountId": "6408691459",
+        "containerId": "289209799",
+        "fingerprint": "0"
+      },
+      {
+        "variableId": "126",
+        "name": "DLV - method",
+        "type": "v",
+        "parameter": [
+          {
+            "type": "INTEGER",
+            "key": "dataLayerVersion",
+            "value": "2"
+          },
+          {
+            "type": "BOOLEAN",
+            "key": "setDefaultValue",
+            "value": "false"
+          },
+          {
+            "type": "TEMPLATE",
+            "key": "name",
+            "value": "method"
           }
         ],
         "accountId": "6408691459",

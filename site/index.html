@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>PL-300 Study Coach</title>
   <meta name="description" content="An AI study coach for the Microsoft PL-300 (Power BI Data Analyst) exam, answering from Microsoft Learn.">
-  <link rel="stylesheet" href="style.css?v=0.1.1">
-  <script src="config.js?v=0.1.1"></script>
+  <link rel="stylesheet" href="style.css?v=0.2.0">
+  <script src="config.js?v=0.2.0"></script>
   <script>
     // Consent Mode v2: everything denied until the visitor chooses (see docs/01_tracking_plan.md, rule 4).
     window.dataLayer = window.dataLayer || [];
@@ -42,6 +42,7 @@
       <a href="#/progress" data-view="progress">Progress</a>
       <a href="#/about" data-view="about">About</a>
     </nav>
+    <div id="account" class="account" aria-live="polite"></div>
   </header>
 
   <main>
@@ -64,7 +65,8 @@
 
     <section id="view-progress" class="view" hidden>
       <h1>Progress</h1>
-      <p class="muted">Your accuracy by PL-300 skill area, from the analytics data. The dashboard arrives in week 6.</p>
+      <p class="muted">Your accuracy by PL-300 skill area, saved to your account after every quiz answer.</p>
+      <div id="progress"></div>
     </section>
 
     <section id="view-about" class="view" hidden>
@@ -85,6 +87,7 @@
     </div>
   </div>
 
-  <script src="app.js?v=0.1.1"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+  <script src="app.js?v=0.2.0"></script>
 </body>
 </html>

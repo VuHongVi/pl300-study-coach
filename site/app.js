@@ -26,16 +26,116 @@
   document.getElementById("consent-decline").addEventListener("click", () => setConsent("denied"));
   document.getElementById("consent-reopen").addEventListener("click", (e) => { e.preventDefault(); banner.hidden = false; });
 
+  // ------------------------------------------------------------------ account (Supabase Auth)
+  // A visitor gets an anonymous trial account the first time something needs saving. "Sign in with Google"
+  // links Google to that same account, so the trial progress is kept and follows them to other devices.
+  const sb = window.supabase && CFG.supabaseUrl
+    ? window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseKey, { auth: { flowType: "pkce" } })
+    : null;
+  let user = null;
+  let anonPending = null;
+  const accountEl = document.getElementById("account");
+  const authReady = sb
+    ? sb.auth.getSession().then(({ data }) => { user = data.session ? data.session.user : null; })
+    : Promise.resolve();
+
+  function returnUrl() { return location.origin + location.pathname + location.hash; }
+
+  async function ensureUser() {
+    await authReady;
+    if (user) return user;
+    if (!anonPending) {
+      anonPending = sb.auth.signInAnonymously().then(({ data, error }) => {
+        anonPending = null;
+        if (error) throw error;
+        user = data.user;
+        track("sign_up", { method: "anonymous" });
+        return user;
+      });
+    }
+    return anonPending;
+  }
+
+  async function signInWithGoogle() {
+    await authReady;
+    track("login_started", { method: "google" });
+    // Trial account: attach Google to it. Otherwise (or if that Google account already exists) a normal sign-in.
+    if (user && user.is_anonymous) {
+      const { error } = await sb.auth.linkIdentity({ provider: "google", options: { redirectTo: returnUrl() } });
+      if (!error) return;
+    }
+    await sb.auth.signInWithOAuth({ provider: "google", options: { redirectTo: returnUrl() } });
+  }
+
+  function accountButton(label, onClick, cls) {
+    const b = document.createElement("button");
+    b.textContent = label;
+    if (cls) b.className = cls;
+    b.addEventListener("click", onClick);
+    return b;
+  }
+
+  function renderAccount(note) {
+    if (!sb) return;
+    accountEl.innerHTML = "";
+    const label = document.createElement("span");
+    label.className = "who";
+    if (user && !user.is_anonymous) {
+      const meta = user.user_metadata || {};
+      label.textContent = meta.full_name || meta.name || user.email || "Signed in";
+      accountEl.append(label, accountButton("Sign out", async () => { await sb.auth.signOut(); }, "secondary"));
+    } else {
+      label.textContent = user ? "Trial account" : "Not signed in";
+      label.title = "Progress is saved to a trial account on this browser. Sign in with Google to keep it on any device.";
+      accountEl.append(label, accountButton("Sign in with Google", signInWithGoogle));
+    }
+    if (note) {
+      const n = document.createElement("span");
+      n.className = "note";
+      n.textContent = note;
+      accountEl.appendChild(n);
+    }
+  }
+
+  if (sb) {
+    // Coming back from Google: Supabase reports a failed link in the URL (?error_code=identity_already_exists).
+    const back = new URLSearchParams(location.search);
+    if (back.get("error_code") === "identity_already_exists") {
+      history.replaceState(null, "", location.pathname + location.hash);
+      sb.auth.signInWithOAuth({ provider: "google", options: { redirectTo: returnUrl() } });
+    } else if (back.get("error")) {
+      history.replaceState(null, "", location.pathname + location.hash);
+      track("error_shown", { error_type: "sign_in", provider: "google" });
+      authReady.then(() => renderAccount("Google sign-in did not finish. Please try again."));
+    }
+    sb.auth.onAuthStateChange((event, session) => {
+      const before = user;
+      user = session ? session.user : null;
+      if (event === "SIGNED_IN" || event === "USER_UPDATED") {
+        if (user && !user.is_anonymous && (!before || before.is_anonymous)) track("login", { method: "google" });
+        if (location.search.includes("code=")) history.replaceState(null, "", location.pathname + location.hash);
+      }
+      renderAccount();
+      // Supabase advises against awaiting its own calls inside this callback.
+      if (currentView() === "progress") setTimeout(loadProgress, 0);
+    });
+    authReady.then(() => renderAccount());
+  }
+
   // ------------------------------------------------------------------ router (hash-based single-page app)
   const TITLES = { ask: "Ask", quiz: "Quiz", progress: "Progress", about: "About" };
-  function route() {
+  function currentView() {
     const view = (location.hash.replace(/^#\//, "") || "ask").split("?")[0];
-    const name = TITLES[view] ? view : "ask";
+    return TITLES[view] ? view : "ask";
+  }
+  function route() {
+    const name = currentView();
     document.querySelectorAll(".view").forEach((s) => { s.hidden = s.id !== "view-" + name; });
     document.querySelectorAll("nav a").forEach((a) => a.classList.toggle("active", a.dataset.view === name));
     document.title = TITLES[name] + " - PL-300 Study Coach";
     track("virtual_page_view", { page_path: "/" + name, page_title: TITLES[name] });
     if (name === "quiz") startQuiz();
+    if (name === "progress") loadProgress();
   }
   window.addEventListener("hashchange", route);
 
@@ -162,9 +262,25 @@
       options: ["Card", "Scatter chart", "Matrix", "Ribbon chart"], answer: 0 },
   ];
   const quizEl = document.getElementById("quiz");
+
+  // One row per answer in quiz_attempts; Row Level Security fills and checks user_id.
+  async function saveAttempt(row) {
+    if (!sb) return;
+    try {
+      await ensureUser();
+      const { error } = await sb.from("quiz_attempts").insert(row);
+      if (error) throw error;
+    } catch (e) {
+      track("error_shown", { error_type: "save_failed", provider: "supabase" });
+      console.warn("[progress] attempt not saved", e);
+    }
+  }
+
   function startQuiz() {
     quizEl.innerHTML = "";
     const started = performance.now();
+    const sessionId = crypto.randomUUID();
+    if (sb) ensureUser().catch(() => {});  // create the trial account early, so the first save is quick
     let answered = 0, score = 0;
     track("quiz_started", { skill_area: "mixed", quiz_length: DEMO.length });
     DEMO.forEach((item, i) => {
@@ -186,8 +302,11 @@
           });
           if (!correct) b.classList.add("wrong");
           answered += 1; score += correct ? 1 : 0;
+          const ms = Math.round(performance.now() - shown);
           track("quiz_answered", { skill_area: item.area, difficulty: item.difficulty, is_correct: correct ? 1 : 0,
-            time_to_answer_ms: Math.round(performance.now() - shown), question_id: item.id });
+            time_to_answer_ms: ms, question_id: item.id });
+          saveAttempt({ session_id: sessionId, question_id: item.id, skill_area: item.area, question_type: "single",
+            mode: "practice", is_correct: correct, time_to_answer_ms: ms });
           if (answered === DEMO.length) {
             track("quiz_completed", { skill_area: "mixed", quiz_length: DEMO.length, score: score,
               duration_ms: Math.round(performance.now() - started) });
@@ -197,6 +316,75 @@
       });
       quizEl.appendChild(card);
     });
+  }
+
+  // ------------------------------------------------------------------ progress (reads the v_progress_by_skill view)
+  const AREA_LABELS = [
+    ["prepare_data", "Prepare the data", "25-30%"],
+    ["model_data", "Model the data", "25-30%"],
+    ["visualize_analyze", "Visualize and analyze the data", "25-30%"],
+    ["manage_secure", "Manage and secure Power BI", "15-20%"],
+  ];
+  const progressEl = document.getElementById("progress");
+
+  function el(tag, cls, text) {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text !== undefined) e.textContent = text;
+    return e;
+  }
+
+  async function loadProgress() {
+    if (!sb) { progressEl.textContent = "Progress tracking is not configured."; return; }
+    await authReady;
+    if (!user) {
+      progressEl.innerHTML = "";
+      progressEl.append(el("p", null, "No progress yet. Answer a few quiz questions and they appear here."),
+        accountButton("Start the quiz", () => { location.hash = "#/quiz"; }));
+      return;
+    }
+    progressEl.textContent = "Loading...";
+    const { data, error } = await sb.from("v_progress_by_skill").select("*");
+    if (error) {
+      track("error_shown", { error_type: "progress_load", provider: "supabase" });
+      progressEl.textContent = "Could not load your progress. Please try again.";
+      return;
+    }
+    const byArea = Object.fromEntries((data || []).map((r) => [r.skill_area, r]));
+    progressEl.innerHTML = "";
+    const list = el("div", "skills");
+    AREA_LABELS.forEach(([key, label, weight]) => {
+      const r = byArea[key];
+      const row = el("div", "skill");
+      const head = el("div", "skill-head");
+      head.append(el("strong", null, label), el("span", "muted", "exam weight " + weight));
+      const bar = el("div", "bar");
+      const fill = el("div", "fill");
+      fill.style.width = (r ? r.accuracy_pct : 0) + "%";
+      bar.appendChild(fill);
+      const facts = r
+        ? r.accuracy_pct + "% correct over " + r.attempts + " answers (" + r.questions_seen + " questions)" +
+          (r.accuracy_7d_pct !== null ? ", last 7 days " + r.accuracy_7d_pct + "%" : "")
+        : "Not practised yet";
+      row.append(head, bar, el("div", "muted small", facts));
+      list.appendChild(row);
+    });
+    progressEl.appendChild(list);
+    if (user.is_anonymous) {
+      progressEl.appendChild(el("p", "muted small",
+        "This progress is saved to a trial account on this browser. Sign in with Google (at the top) to keep it on any device."));
+    }
+    progressEl.appendChild(accountButton("Delete my progress", deleteProgress, "secondary danger"));
+  }
+
+  async function deleteProgress() {
+    if (!confirm("Delete all your quiz answers, flagged questions and coach history? This cannot be undone.")) return;
+    const results = await Promise.all(["quiz_attempts", "flags", "chat_messages"].map((t) =>
+      sb.from(t).delete().eq("user_id", user.id)));
+    const failed = results.find((r) => r.error);
+    if (failed) { progressEl.prepend(el("p", "error", "Some data could not be deleted. Please try again.")); return; }
+    track("progress_deleted", {});
+    loadProgress();
   }
 
   route();
