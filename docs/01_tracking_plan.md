@@ -39,7 +39,13 @@ first (version and date at the bottom).
 | `quiz_started` | A quiz begins | `skill_area` (or `mixed`), `quiz_length` | Q1, Q4 |
 | `quiz_answered` | User answers one quiz question | `skill_area`, `difficulty` (`easy` / `medium` / `hard`), `is_correct` (0/1), `time_to_answer_ms`, `question_id` | Q1 |
 | `quiz_completed` | The last question is answered | `skill_area`, `quiz_length`, `score` (correct answers), `duration_ms` | Q1, Q4 |
-| `error_shown` | The app shows an error | `error_type` (`network` / `rate_limit` / `provider` / `timeout`), `provider` | Q3 |
+| `error_shown` | The app shows an error | `error_type` (`network` / `rate_limit` / `provider` / `timeout` / `save_failed` / `progress_load` / `sign_in`), `provider` | Q3 |
+| `sign_up` | A trial (anonymous) account is created, on the first saved answer | `method` (`anonymous`) | Q5 |
+| `login_started` | User clicks *Sign in with Google* | `method` (`google`) | Q5 |
+| `login` | Google sign-in completes (new account or trial account upgraded) | `method` (`google`) | Q5 |
+| `progress_deleted` | User deletes their saved progress | - | Q5 |
+
+*v0.2.0:* account events added. `login_started` vs `login` measures how many sign-ins are abandoned at Google's consent screen.
 
 GA4 also collects `session_start`, `first_visit` and `user_engagement` automatically.
 
