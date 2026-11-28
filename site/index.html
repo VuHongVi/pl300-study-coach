@@ -1,12 +1,15 @@
 <!doctype html>
-<html lang="en">
+<html lang="vi">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>PL-300 Study Coach</title>
-  <meta name="description" content="An AI study coach for the Microsoft PL-300 (Power BI Data Analyst) exam, answering from Microsoft Learn.">
-  <link rel="stylesheet" href="style.css?v=0.3.0">
-  <script src="config.js?v=0.3.0"></script>
+  <meta name="description" content="Ôn thi chứng chỉ Microsoft PL-300 (Power BI Data Analyst): 486 câu hỏi theo 4 domain và 20 module Microsoft Learn, giải thích tiếng Việt, theo dõi tiến độ.">
+  <meta name="theme-color" content="#2b5fd9">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%232b5fd9'/%3E%3Cpath d='M9 22V12m7 10V8m7 14v-6' stroke='white' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
+  <link rel="preload" href="fonts/be-vietnam-pro-vietnamese-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="style.css?v=0.4.0">
+  <script src="config.js?v=0.4.0"></script>
   <script>
     // Consent Mode v2: everything denied until the visitor chooses (see docs/01_tracking_plan.md, rule 4).
     window.dataLayer = window.dataLayer || [];
@@ -35,59 +38,95 @@
 </head>
 <body>
   <header class="top">
-    <a class="brand" href="#/ask">PL-300 Study Coach</a>
-    <nav>
-      <a href="#/ask" data-view="ask">Ask</a>
-      <a href="#/quiz" data-view="quiz">Quiz</a>
-      <a href="#/progress" data-view="progress">Progress</a>
-      <a href="#/about" data-view="about">About</a>
-    </nav>
-    <div id="account" class="account" aria-live="polite"></div>
+    <div class="top-inner">
+      <a class="brand" href="#/home" aria-label="PL-300 Study Coach - trang chủ">
+        <span class="logo" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M6 19V11M12 19V5M18 19v-6"/></svg></span>
+        <span>PL-300 Study Coach<small>Power BI Data Analyst</small></span>
+      </a>
+      <nav class="nav" aria-label="Điều hướng chính">
+        <a href="#/home" data-view="home">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V21H3z"/><path d="M9 21v-6h6v6"/></svg>
+          <span>Tổng quan</span></a>
+        <a href="#/quiz" data-view="quiz">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="m8 9 2 2 4-4M8 16h8"/></svg>
+          <span>Luyện đề</span></a>
+        <a href="#/progress" data-view="progress">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10m6 10V4m6 16v-7m4 7H2"/></svg>
+          <span>Tiến độ</span></a>
+        <a href="#/ask" data-view="ask">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.4A8 8 0 1 1 21 12z"/></svg>
+          <span>Hỏi AI</span></a>
+        <a href="#/about" data-view="about">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg>
+          <span>Giới thiệu</span></a>
+      </nav>
+      <div id="account" class="account" aria-live="polite"></div>
+    </div>
   </header>
 
   <main>
-    <section id="view-ask" class="view">
-      <h1>Ask about Power BI and the PL-300 exam</h1>
-      <p class="muted">Answers come from Microsoft Learn, with links to the pages they use.</p>
-      <div id="chat" class="chat" aria-live="polite"></div>
-      <form id="ask-form" class="ask-form">
-        <label for="question" class="sr-only">Your question</label>
-        <textarea id="question" rows="3" maxlength="2000" placeholder="e.g. When should I use a calculated column instead of a measure?" required></textarea>
-        <button type="submit">Ask</button>
-      </form>
+    <section id="view-home" class="view" aria-labelledby="home-title">
+      <div id="home"></div>
     </section>
 
     <section id="view-quiz" class="view" hidden>
-      <h1>Quiz</h1>
-      <p class="muted">486 exam-style questions across the four PL-300 domains and 20 Microsoft Learn modules, with explanations in Vietnamese.</p>
       <div id="quiz"></div>
     </section>
 
     <section id="view-progress" class="view" hidden>
-      <h1>Progress</h1>
-      <p class="muted">Your accuracy by PL-300 skill area, saved to your account after every quiz answer.</p>
+      <div class="page-head">
+        <h1>Tiến độ học</h1>
+        <p>Độ chính xác theo domain và module, cập nhật sau mỗi câu trả lời.</p>
+      </div>
       <div id="progress"></div>
     </section>
 
-    <section id="view-about" class="view" hidden>
-      <h1>About</h1>
-      <p>A portfolio project: an AI study coach for PL-300, and a full tracking pipeline
-        (Google Tag Manager &rarr; GA4 &rarr; BigQuery &rarr; Looker Studio) that measures both the learning and the coach.</p>
-      <p>No question or answer text is sent to analytics &mdash; only lengths, timings, ratings and the skill area.</p>
-      <p><a href="#" id="consent-reopen">Change analytics consent</a> · <a href="privacy.html">Privacy</a></p>
+    <section id="view-ask" class="view" hidden>
+      <div class="page-head">
+        <h1>Hỏi AI về Power BI và PL-300</h1>
+        <p>Câu trả lời dựa trên tài liệu Microsoft Learn, kèm link nguồn.</p>
+      </div>
+      <div class="notice" role="note"><span aria-hidden="true">🛠️</span>
+        <span>AI coach đang được phát triển. Hiện tại bạn sẽ nhận câu trả lời mẫu cùng link tài liệu ôn thi chính thức.</span></div>
+      <div id="chat" class="chat" aria-live="polite"></div>
+      <form id="ask-form" class="ask-form card">
+        <label for="question" class="sr-only">Câu hỏi của bạn</label>
+        <textarea id="question" rows="3" maxlength="2000" placeholder="Ví dụ: Khi nào nên dùng calculated column thay vì measure?" required></textarea>
+        <div class="chips" id="ask-suggest"></div>
+        <div><button type="submit">Gửi câu hỏi</button></div>
+      </form>
+    </section>
+
+    <section id="view-about" class="view prose" hidden>
+      <div class="page-head">
+        <h1>Giới thiệu</h1>
+        <p>Dự án portfolio: ứng dụng ôn thi PL-300 kèm một pipeline dữ liệu đầy đủ để đo cả việc học lẫn chất lượng sản phẩm.</p>
+      </div>
+      <div class="card">
+        <h2>Bên trong có gì</h2>
+        <ul>
+          <li><strong>486 câu hỏi</strong> theo 4 domain của đề thi và 20 module Microsoft Learn, 5 dạng câu như đề thật.</li>
+          <li><strong>Tài khoản và tiến độ</strong> lưu trên Supabase (PostgreSQL, Row Level Security).</li>
+          <li><strong>Tracking</strong>: Google Tag Manager → GA4 → BigQuery → Looker Studio, chỉ chạy khi bạn cho phép.</li>
+          <li>Không gửi nội dung câu hỏi hay câu trả lời sang Google Analytics, chỉ gửi độ dài, thời gian, đúng/sai và domain.</li>
+        </ul>
+        <p class="small muted">Mã nguồn: <a href="https://github.com/VuHongVi/pl300-study-coach" target="_blank" rel="noopener">github.com/VuHongVi/pl300-study-coach</a></p>
+        <p><a href="#" id="consent-reopen">Thay đổi lựa chọn analytics</a> · <a href="privacy.html">Quyền riêng tư</a></p>
+      </div>
     </section>
   </main>
 
-  <div id="consent" class="consent" hidden>
-    <p>This site uses Google Analytics to measure how the study coach is used (no question or answer text is collected).
-      Allow analytics?</p>
+  <div id="consent" class="consent" role="dialog" aria-labelledby="consent-text" hidden>
+    <p id="consent-text">Trang này dùng Google Analytics để đo cách mọi người dùng ứng dụng (không thu thập nội dung câu hỏi hay câu trả lời).
+      Bạn có đồng ý không?</p>
     <div class="consent-actions">
-      <button id="consent-accept">Allow</button>
-      <button id="consent-decline" class="secondary">Decline</button>
+      <button id="consent-accept">Đồng ý</button>
+      <button id="consent-decline" class="secondary">Từ chối</button>
     </div>
   </div>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-  <script src="app.js?v=0.3.0"></script>
+  <script src="app.js?v=0.4.0"></script>
 </body>
 </html>
