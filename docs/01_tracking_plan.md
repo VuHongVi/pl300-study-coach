@@ -37,15 +37,17 @@ first (version and date at the bottom).
 | `answer_rated` | User clicks helpful / not helpful | `rating` (`helpful` / `not_helpful`), `provider`, `model`, `skill_area` | Q2 |
 | `doc_link_clicked` | User opens a Microsoft Learn link from an answer | `link_domain`, `link_path`, `provider` | Q2 |
 | `explain_more_clicked` | User asks for a deeper explanation | `provider`, `skill_area` | Q2 |
-| `quiz_started` | A quiz begins | `skill_area` (or `mixed`), `quiz_length` | Q1, Q4 |
-| `quiz_answered` | User answers one quiz question | `skill_area`, `difficulty` (`easy` / `medium` / `hard`), `is_correct` (0/1), `time_to_answer_ms`, `question_id` | Q1 |
-| `quiz_completed` | The last question is answered | `skill_area`, `quiz_length`, `score` (correct answers), `duration_ms` | Q1, Q4 |
+| `quiz_started` | User starts a quiz | `skill_area` (domain or `mixed`), `quiz_length`, `quiz_mode` (`practice` / `exam`), `pool` (`all` / `new` / `wrong` / `flagged` / `retry`), `module` (`M01`-`M20` or `all`) | Q1, Q4 |
+| `quiz_answered` | User submits one answer | `skill_area`, `question_type` (`single` / `multi` / `order` / `yesno` / `dropdown`), `module`, `quiz_mode`, `is_correct` (0/1), `time_to_answer_ms`, `question_id` | Q1 |
+| `quiz_completed` | Results are shown (all answered, ended early or time ran out) | `skill_area`, `quiz_length`, `score` (correct answers), `duration_ms`, `quiz_mode`, `passed` (0/1, pass mark 70%) | Q1, Q4 |
 | `error_shown` | The app shows an error | `error_type` (`network` / `rate_limit` / `provider` / `timeout` / `save_failed` / `progress_load` / `sign_in`), `provider` | Q3 |
 | `sign_up` | A trial (anonymous) account is created, on the first saved answer | `method` (`anonymous`) | Q6 |
 | `login_started` | User clicks *Sign in with Google* | `method` (`google`) | Q6 |
 | `login` | Google sign-in completes (new account or trial account upgraded) | `method` (`google`) | Q6 |
 | `progress_deleted` | User deletes their saved progress | - | Q6 |
+| `question_flagged` | User flags or unflags a question for review | `question_id`, `skill_area`, `flagged` (0/1) | Q1 |
 
+*v0.3.0:* the quiz uses the 486-question bank; `difficulty` is no longer sent (the bank has no difficulty), `question_type`, `module`, `quiz_mode`, `pool`, `passed` and `question_flagged` are new.
 *v0.2.0:* account events added. `login_started` vs `login` measures how many sign-ins are abandoned at Google's consent screen.
 
 GA4 also collects `session_start`, `first_visit` and `user_engagement` automatically.
@@ -60,11 +62,15 @@ Custom definitions (Admin -> Custom definitions), all **event-scoped**:
 | Provider | `provider` | | Input tokens | `input_tokens` | standard |
 | Model | `model` | | Output tokens | `output_tokens` | standard |
 | Rating | `rating` | | Time to answer | `time_to_answer_ms` | milliseconds |
-| Difficulty | `difficulty` | | Quiz score | `score` | standard |
+| Difficulty (retired in v0.3.0) | `difficulty` | | Quiz score | `score` | standard |
 | Error type | `error_type` | | | | |
 | App version | `app_version` | | | | |
+| Question type | `question_type` | | | | |
+| Learn module | `module` | | | | |
+| Quiz mode | `quiz_mode` | | | | |
+| Sign-in method | `method` | | | | |
 
-`is_correct` and `is_fallback` stay unregistered: analysis reads them from the BigQuery export, which keeps
+`is_correct`, `is_fallback`, `pool`, `passed` and `flagged` stay unregistered: analysis reads them from the BigQuery export, which keeps
 every parameter whether it is registered or not.
 
 **BigQuery export:** Admin -> Product links -> BigQuery, daily export. The analysis SQL in `sql/` reads
