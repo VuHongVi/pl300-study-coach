@@ -13,6 +13,7 @@ first (version and date at the bottom).
 | Q3 | How fast are answers, and how often do they fail? | Engineering | `answer_received`, `error_shown` |
 | Q4 | How do people use the site: which features, how long, do they come back? | Product | `virtual_page_view`, `session_start` (GA4 automatic), `quiz_started`, `quiz_completed` |
 | Q5 | How much does each answer cost? | Engineering | `answer_received` (`input_tokens`, `output_tokens`, `provider`) |
+| Q6 | Do trial users sign in to keep their progress, and where do sign-ins drop off? | Product | `sign_up`, `login_started`, `login`, `progress_deleted` |
 
 ## Rules
 
@@ -40,10 +41,10 @@ first (version and date at the bottom).
 | `quiz_answered` | User answers one quiz question | `skill_area`, `difficulty` (`easy` / `medium` / `hard`), `is_correct` (0/1), `time_to_answer_ms`, `question_id` | Q1 |
 | `quiz_completed` | The last question is answered | `skill_area`, `quiz_length`, `score` (correct answers), `duration_ms` | Q1, Q4 |
 | `error_shown` | The app shows an error | `error_type` (`network` / `rate_limit` / `provider` / `timeout` / `save_failed` / `progress_load` / `sign_in`), `provider` | Q3 |
-| `sign_up` | A trial (anonymous) account is created, on the first saved answer | `method` (`anonymous`) | Q5 |
-| `login_started` | User clicks *Sign in with Google* | `method` (`google`) | Q5 |
-| `login` | Google sign-in completes (new account or trial account upgraded) | `method` (`google`) | Q5 |
-| `progress_deleted` | User deletes their saved progress | - | Q5 |
+| `sign_up` | A trial (anonymous) account is created, on the first saved answer | `method` (`anonymous`) | Q6 |
+| `login_started` | User clicks *Sign in with Google* | `method` (`google`) | Q6 |
+| `login` | Google sign-in completes (new account or trial account upgraded) | `method` (`google`) | Q6 |
+| `progress_deleted` | User deletes their saved progress | - | Q6 |
 
 *v0.2.0:* account events added. `login_started` vs `login` measures how many sign-ins are abandoned at Google's consent screen.
 
