@@ -33,3 +33,19 @@ Admin -> Custom definitions: create the event-scoped dimensions and metrics list
 GA4 -> Admin -> Product links -> **BigQuery links** -> Link -> choose the Google Cloud project
 -> **Daily** export. Tables `analytics_<property id>.events_YYYYMMDD` appear from the next day.
 In the BigQuery Sandbox, tables expire after 60 days: the analysis step keeps a snapshot in the repo.
+
+## As configured (2026-11-28)
+| Item | Value |
+|---|---|
+| GA4 property | PL-300 Study Coach, property `566099149` (Vietnam time, VND) |
+| Web stream | `pl300-web`, measurement ID `G-RPZ31H43E2`; enhanced measurement without history page changes, site search or form interactions |
+| Custom definitions | 7 event dimensions, 5 event metrics (`latency_ms`, `time_to_answer_ms` in milliseconds) |
+| GTM container | `GTM-M9F4VMMJ`, version 2 published (2 tags, 1 trigger, 26 Data Layer Variables) |
+| Consent | basic consent mode: `site/index.html` loads GTM only after the visitor clicks *Allow*, so nothing reaches Google before consent |
+| BigQuery | daily export to Google Cloud project `pl300-study-coach` (BigQuery Sandbox, no billing account, US); dataset `analytics_566099149` |
+
+Verified on the live site: no request to Google before *Allow*; after it, `quiz_answered` arrives with
+`skill_area`, `question_id`, `is_correct` and `app_version`.
+
+**Costs: none.** No billing account is linked to the Cloud project, so BigQuery runs as the Sandbox
+(10 GB storage, 1 TB queries a month, tables expire after 60 days) and streaming export is unavailable by design.
