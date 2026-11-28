@@ -2,7 +2,7 @@
 window.APP_CONFIG = {
   appVersion: "0.1.0",
   // Google Tag Manager container ID, e.g. "GTM-ABC1234". Empty = analytics off (events still logged in the console).
-  gtmId: "",
+  gtmId: "GTM-M9F4VMMJ",
   // Supabase Edge Function URL for the AI coach (week 2). Empty = the coach answers with a stub.
   coachApiUrl: "",
   // Supabase: the publishable key is public by design; Row Level Security protects each user's rows.
