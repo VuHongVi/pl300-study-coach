@@ -3,7 +3,72 @@
   "use strict";
   const CFG = window.APP_CONFIG;
 
-  // ------------------------------------------------------------------ tracking
+  // ================================================================== small helpers
+  function el(tag, cls, text) {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text !== undefined && text !== null) e.textContent = text;
+    return e;
+  }
+  function btn(label, onClick, cls) {
+    const b = el("button", cls || null);
+    if (label instanceof Node) b.appendChild(label); else b.textContent = label;
+    b.type = "button";
+    b.addEventListener("click", onClick);
+    return b;
+  }
+  function esc(s) { return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
+  // Tiny, safe Markdown for the bank's text: escape first, then **bold**, `code`, lists and paragraphs.
+  function inline(s) { return esc(s).replace(/`([^`]+)`/g, "<code>$1</code>").replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>"); }
+  function mdEl(tag, cls, text) { const e = el(tag, cls); e.innerHTML = inline(text); return e; }
+  function md(text) {
+    const out = []; let list = null;
+    String(text || "").split("\n").forEach((line) => {
+      const m = line.match(/^\s*(?:[-*]|\d+\.)\s+(.*)$/);
+      if (m) { if (!list) { list = []; out.push(list); } list.push(inline(m[1])); return; }
+      list = null;
+      if (line.trim()) out.push("<p>" + inline(line) + "</p>");
+    });
+    return out.map((x) => (Array.isArray(x) ? "<ul>" + x.map((li) => "<li>" + li + "</li>").join("") + "</ul>" : x)).join("");
+  }
+  function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+  function pct(ok, n) { return n ? Math.round((ok / n) * 100) : 0; }
+  function dayKey(d) { const x = new Date(d); return x.getFullYear() + "-" + (x.getMonth() + 1) + "-" + x.getDate(); }
+  function mmss(ms) { const s = Math.max(0, Math.round(ms / 1000)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); }
+  function ring(value, label, cls) {
+    const r = el("div", "ring " + (cls || ""));
+    r.style.setProperty("--p", value === null ? 0 : value);
+    const s = el("span", null, value === null ? "–" : value + "%");
+    if (label) s.appendChild(el("small", null, label));
+    r.appendChild(s);
+    r.setAttribute("role", "img");
+    r.setAttribute("aria-label", (label ? label + ": " : "") + (value === null ? "chưa có dữ liệu" : value + "%"));
+    return r;
+  }
+  function meter(value) { const m = el("div", "meter"); const i = el("i"); i.style.width = (value || 0) + "%"; m.appendChild(i); return m; }
+  const ICON = {
+    retry: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>',
+    flag: '<path d="M5 21V4h11l-1.5 4L16 12H5"/>',
+    exam: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2M9 2h6"/>',
+    spark: '<path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6"/>',
+    target: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
+    practice: '<path d="M4 19.5V5a2 2 0 0 1 2-2h12v16H6a2 2 0 0 0-2 2"/><path d="M8 7h6"/>',
+  };
+  function icon(name) {
+    const s = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("fill", "none"); s.setAttribute("stroke", "currentColor");
+    s.setAttribute("stroke-width", "2"); s.setAttribute("stroke-linecap", "round"); s.setAttribute("stroke-linejoin", "round");
+    s.setAttribute("aria-hidden", "true"); s.innerHTML = ICON[name];
+    return s;
+  }
+  const toastEl = document.getElementById("toast");
+  let toastTimer = null;
+  function toast(msg) {
+    toastEl.textContent = msg; toastEl.classList.add("show");
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => toastEl.classList.remove("show"), 2600);
+  }
+
+  // ================================================================== tracking
   function track(event, params) {
     const payload = Object.assign({ event: event, app_version: CFG.appVersion }, params || {});
     window.dataLayer.push(payload);
@@ -11,7 +76,7 @@
   }
   function gtag() { window.dataLayer.push(arguments); }
 
-  // ------------------------------------------------------------------ consent
+  // ================================================================== consent
   const banner = document.getElementById("consent");
   function storedConsent() { try { return localStorage.getItem("analytics_consent"); } catch (e) { return null; } }
   function setConsent(value) {
@@ -26,7 +91,7 @@
   document.getElementById("consent-decline").addEventListener("click", () => setConsent("denied"));
   document.getElementById("consent-reopen").addEventListener("click", (e) => { e.preventDefault(); banner.hidden = false; });
 
-  // ------------------------------------------------------------------ account (Supabase Auth)
+  // ================================================================== account (Supabase Auth)
   // A visitor gets an anonymous trial account the first time something needs saving. "Sign in with Google"
   // links Google to that same account, so the trial progress is kept and follows them to other devices.
   const sb = window.supabase && CFG.supabaseUrl
@@ -50,6 +115,7 @@
         if (error) throw error;
         user = data.user;
         track("sign_up", { method: "anonymous" });
+        renderAccount();
         return user;
       });
     }
@@ -67,34 +133,29 @@
     await sb.auth.signInWithOAuth({ provider: "google", options: { redirectTo: returnUrl() } });
   }
 
-  function accountButton(label, onClick, cls) {
-    const b = document.createElement("button");
-    b.textContent = label;
-    if (cls) b.className = cls;
-    b.addEventListener("click", onClick);
-    return b;
+  function displayName() {
+    if (!user || user.is_anonymous) return null;
+    const meta = user.user_metadata || {};
+    return meta.full_name || meta.name || user.email || "Bạn";
   }
 
   function renderAccount(note) {
     if (!sb) return;
     accountEl.innerHTML = "";
-    const label = document.createElement("span");
-    label.className = "who";
-    if (user && !user.is_anonymous) {
-      const meta = user.user_metadata || {};
-      label.textContent = meta.full_name || meta.name || user.email || "Signed in";
-      accountEl.append(label, accountButton("Sign out", async () => { await sb.auth.signOut(); }, "secondary"));
+    const name = displayName();
+    if (name) {
+      const av = el("span", "avatar", name.trim().slice(0, 1).toUpperCase());
+      av.setAttribute("aria-hidden", "true");
+      accountEl.append(av, el("span", "who", name),
+        btn("Đăng xuất", async () => { await sb.auth.signOut(); toast("Đã đăng xuất."); }, "ghost small"));
     } else {
-      label.textContent = user ? "Trial account" : "Not signed in";
-      label.title = "Progress is saved to a trial account on this browser. Sign in with Google to keep it on any device.";
-      accountEl.append(label, accountButton("Sign in with Google", signInWithGoogle));
+      const who = el("span", "who", user ? "Đang dùng thử" : "Chưa đăng nhập");
+      who.title = "Tiến độ đang lưu ở tài khoản dùng thử trên trình duyệt này. Đăng nhập Google để giữ trên mọi thiết bị.";
+      const label = el("span", null, "Đăng nhập"); label.appendChild(el("span", "long", " Google"));
+      const login = btn(label, signInWithGoogle, "small"); login.title = "Đăng nhập bằng Google";
+      accountEl.append(who, login);
     }
-    if (note) {
-      const n = document.createElement("span");
-      n.className = "note";
-      n.textContent = note;
-      accountEl.appendChild(n);
-    }
+    if (note) accountEl.appendChild(el("span", "note", note));
   }
 
   if (sb) {
@@ -106,7 +167,7 @@
     } else if (back.get("error")) {
       history.replaceState(null, "", location.pathname + location.hash);
       track("error_shown", { error_type: "sign_in", provider: "google" });
-      authReady.then(() => renderAccount("Google sign-in did not finish. Please try again."));
+      authReady.then(() => renderAccount("Đăng nhập Google chưa hoàn tất, hãy thử lại."));
     }
     sb.auth.onAuthStateChange((event, session) => {
       const before = user;
@@ -116,30 +177,884 @@
         if (location.search.includes("code=")) history.replaceState(null, "", location.pathname + location.hash);
       }
       renderAccount();
-      // Supabase advises against awaiting its own calls inside this callback.
-      if (currentView() === "progress") setTimeout(loadProgress, 0);
+      const changed = (before && before.id) !== (user && user.id);
+      if (changed) {
+        studyData = null;  // another account: reload its history
+        // Supabase advises against awaiting its own calls inside this callback.
+        setTimeout(() => { const v = currentView(); if (v === "home" || v === "progress") route(true); }, 0);
+      }
     });
     authReady.then(() => renderAccount());
   }
 
-  // ------------------------------------------------------------------ router (hash-based single-page app)
-  const TITLES = { ask: "Ask", quiz: "Quiz", progress: "Progress", about: "About" };
-  function currentView() {
-    const view = (location.hash.replace(/^#\//, "") || "ask").split("?")[0];
-    return TITLES[view] ? view : "ask";
+  // ================================================================== study data (question bank + history)
+  const DOMAINS = {
+    prepare: { area: "prepare_data", vi: "Chuẩn bị dữ liệu", en: "Prepare the data", weight: "25–30%" },
+    model: { area: "model_data", vi: "Mô hình hóa dữ liệu", en: "Model the data", weight: "25–30%" },
+    visualize: { area: "visualize_analyze", vi: "Trực quan hóa & phân tích", en: "Visualize and analyze the data", weight: "25–30%" },
+    manage: { area: "manage_secure", vi: "Quản lý & bảo mật", en: "Manage and secure Power BI", weight: "15–20%" },
+  };
+  const DOMAIN_KEYS = Object.keys(DOMAINS);
+  const AREA_TO_DOMAIN = Object.fromEntries(DOMAIN_KEYS.map((k) => [DOMAINS[k].area, k]));
+
+  let bank = null;           // { questions, byId, cases, moduleTitle, moduleDomain }
+  let studyData = null;      // { attempts: [...], last: {qid: bool}, flags: Set }
+  let studyPromise = null;
+
+  async function loadBank() {
+    if (bank) return bank;
+    const r = await fetch("data/questions.json?v=" + CFG.appVersion);
+    if (!r.ok) throw new Error("question bank " + r.status);
+    const d = await r.json();
+    const moduleTitle = {}, moduleDomain = {};
+    d.paths.forEach((p) => p.modules.forEach((m) => { moduleTitle[m.id] = m.title; }));
+    // A module can hold questions from several domains: label it with the domain most of them belong to.
+    const tally = {};
+    d.questions.forEach((q) => { const t = tally[q.module] = tally[q.module] || {}; t[q.domain] = (t[q.domain] || 0) + 1; });
+    Object.entries(tally).forEach(([m, t]) => { moduleDomain[m] = Object.entries(t).sort((x, y) => y[1] - x[1])[0][0]; });
+    bank = { questions: d.questions, byId: Object.fromEntries(d.questions.map((q) => [q.id, q])),
+      cases: Object.fromEntries(d.cases.map((c) => [c.id, c])), moduleTitle, moduleDomain };
+    return bank;
   }
-  function route() {
+
+  // The learner's answers and flags from Supabase (empty until the first saved answer).
+  async function loadStudy() {
+    if (studyData) return studyData;
+    if (!studyPromise) {
+      studyPromise = (async () => {
+        const data = { attempts: [], last: {}, flags: new Set() };
+        if (sb) {
+          await authReady;
+          if (user) {
+            const [a, f] = await Promise.all([
+              sb.from("quiz_attempts").select("question_id,is_correct,created_at,skill_area,module")
+                .order("created_at", { ascending: true }).limit(10000),
+              sb.from("flags").select("question_id"),
+            ]);
+            if (a.error) throw a.error;
+            data.attempts = a.data || [];
+            (f.data || []).forEach((x) => data.flags.add(x.question_id));
+          }
+        }
+        data.attempts.forEach((x) => { data.last[x.question_id] = x.is_correct; });
+        studyData = data;
+        studyPromise = null;
+        return data;
+      })().catch((e) => { studyPromise = null; throw e; });
+    }
+    return studyPromise;
+  }
+
+  // Aggregates used by the home and progress pages. "Mastery" = share of answered questions whose latest answer is right.
+  function summary() {
+    const s = studyData, today = dayKey(Date.now());
+    const byDomain = {}, byModule = {};
+    DOMAIN_KEYS.forEach((d) => { byDomain[d] = { seen: 0, ok: 0, total: 0 }; });
+    bank.questions.forEach((q) => {
+      byDomain[q.domain].total += 1;
+      const m = byModule[q.module] = byModule[q.module] || { seen: 0, ok: 0, total: 0, last: null };
+      m.total += 1;
+      if (q.id in s.last) {
+        byDomain[q.domain].seen += 1; m.seen += 1;
+        if (s.last[q.id]) { byDomain[q.domain].ok += 1; m.ok += 1; }
+      }
+    });
+    const days = new Set();
+    let todayCount = 0, okAll = 0;
+    s.attempts.forEach((a) => {
+      const k = dayKey(a.created_at); days.add(k);
+      if (k === today) todayCount += 1;
+      if (a.is_correct) okAll += 1;
+      if (byModule[a.module]) byModule[a.module].last = a.created_at;
+    });
+    let streak = 0; const d = new Date();
+    if (!days.has(dayKey(d))) d.setDate(d.getDate() - 1);   // a streak survives until the end of today
+    while (days.has(dayKey(d))) { streak += 1; d.setDate(d.getDate() - 1); }
+    const seen = Object.keys(s.last).filter((id) => bank.byId[id]).length;
+    const wrong = Object.keys(s.last).filter((id) => bank.byId[id] && s.last[id] === false).length;
+    return { byDomain, byModule, todayCount, streak, seen, wrong, flags: s.flags.size,
+      accuracy: s.attempts.length ? pct(okAll, s.attempts.length) : null, answers: s.attempts.length };
+  }
+
+  // One row per answer in quiz_attempts; Row Level Security fills and checks user_id.
+  async function saveAttempt(row) {
+    if (!sb) return;
+    try {
+      await ensureUser();
+      const { error } = await sb.from("quiz_attempts").insert(row);
+      if (error) throw error;
+    } catch (e) {
+      track("error_shown", { error_type: "save_failed", provider: "supabase" });
+      toast("Chưa lưu được câu trả lời. Kiểm tra kết nối mạng.");
+      console.warn("[progress] attempt not saved", e);
+    }
+  }
+
+  // ================================================================== router (hash-based single-page app)
+  const TITLES = { home: "Home", quiz: "Quiz", progress: "Progress", ask: "Ask", about: "About" };  // analytics names
+  const VI_TITLES = { home: "Tổng quan", quiz: "Luyện đề", progress: "Tiến độ", ask: "Hỏi AI", about: "Giới thiệu" };
+  function currentView() {
+    const view = (location.hash.replace(/^#\//, "") || "home").split("?")[0];
+    return TITLES[view] ? view : "home";
+  }
+  function go(view) { if (currentView() === view) route(); else location.hash = "#/" + view; }
+  function route(silent) {
     const name = currentView();
     document.querySelectorAll(".view").forEach((s) => { s.hidden = s.id !== "view-" + name; });
-    document.querySelectorAll("nav a").forEach((a) => a.classList.toggle("active", a.dataset.view === name));
-    document.title = TITLES[name] + " - PL-300 Study Coach";
-    track("virtual_page_view", { page_path: "/" + name, page_title: TITLES[name] });
+    document.querySelectorAll(".nav a").forEach((a) => {
+      const on = a.dataset.view === name;
+      a.classList.toggle("active", on);
+      if (on) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
+    });
+    document.title = VI_TITLES[name] + " · PL-300 Study Coach";
+    if (silent !== true) {
+      track("virtual_page_view", { page_path: "/" + name, page_title: TITLES[name] });
+      window.scrollTo(0, 0);
+    }
+    if (name === "home") renderHome();
     if (name === "quiz") startQuiz();
-    if (name === "progress") loadProgress();
+    if (name === "progress") renderProgress();
   }
-  window.addEventListener("hashchange", route);
+  window.addEventListener("hashchange", () => route());
 
-  // ------------------------------------------------------------------ skill area (client-side guess; the coach API will return its own)
+  async function withData(target, draw) {
+    if (!bank || !studyData) target.replaceChildren(el("p", "skeleton", "Đang tải dữ liệu..."));
+    try {
+      await Promise.all([loadBank(), loadStudy()]);
+    } catch (e) {
+      track("error_shown", { error_type: bank ? "progress_load" : "bank_load", provider: bank ? "supabase" : "site" });
+      target.replaceChildren(el("p", "error", "Không tải được dữ liệu. Hãy tải lại trang."));
+      return;
+    }
+    draw();
+  }
+
+  // ================================================================== home
+  const homeEl = document.getElementById("home");
+
+  function renderHome() { withData(homeEl, drawHome); }
+
+  function drawHome() {
+    const s = summary();
+    const name = displayName();
+    const frag = document.createDocumentFragment();
+
+    // hero
+    const hero = el("div", "card hero");
+    const left = el("div");
+    const h1 = el("h1", null, (name ? "Chào " + name.trim() + ", " + (s.answers ? "tiếp tục ôn PL-300 nhé!" : "bắt đầu ôn thi PL-300 nào!") : (s.answers ? "Tiếp tục ôn PL-300 nhé!" : "Bắt đầu ôn thi PL-300")));
+    h1.id = "home-title";
+    left.append(h1, el("p", null, s.answers
+      ? "Bạn đã làm " + s.seen + " / " + bank.questions.length + " câu trong ngân hàng. Mỗi ngày một ít, tập trung vào phần còn yếu."
+      : "486 câu hỏi sát đề thật, chia theo 4 domain và 20 module Microsoft Learn, có giải thích tiếng Việt cho từng câu."));
+    const actions = el("div", "actions");
+    actions.append(
+      btn("Luyện 10 câu ngay", () => quickQuiz({ mode: "practice", pool: s.seen < bank.questions.length ? "new" : "all", length: 10 })),
+      btn("Thi thử 50 câu", () => quickQuiz({ mode: "exam", pool: "all", length: 50 }), "secondary"));
+    left.appendChild(actions);
+    const mastery = s.seen ? pct(Object.values(s.byDomain).reduce((a, d) => a + d.ok, 0), s.seen) : null;
+    const rw = el("div", "ring-wrap");
+    rw.appendChild(ring(mastery, "độ chính xác", "lg"));
+    hero.append(left, rw);
+    frag.appendChild(hero);
+
+    // stats
+    const stats = el("div", "stats");
+    [[s.todayCount, "câu hôm nay"], [s.streak + " ngày", "chuỗi ngày học"], [s.seen + "/" + bank.questions.length, "câu đã làm"],
+      [s.accuracy === null ? "–" : s.accuracy + "%", "đúng trên mọi lượt"]].forEach(([v, k]) => {
+      const st = el("div", "stat"); st.append(el("div", "v", String(v)), el("div", "k", k)); stats.appendChild(st);
+    });
+    frag.appendChild(stats);
+
+    // domains
+    const sec = el("div", "section");
+    const t = el("div", "section-title"); t.append(el("h2", null, "4 domain của đề thi"), el("span", "small muted", "Độ chính xác tính theo lần làm gần nhất mỗi câu"));
+    const grid = el("div", "grid cols-4");
+    DOMAIN_KEYS.forEach((k) => {
+      const d = DOMAINS[k], st = s.byDomain[k];
+      const card = el("div", "card domain-card d-" + k);
+      const row = el("div", "row");
+      const head = el("div");
+      head.append(el("h3", null, d.vi), el("div", "en", d.en + " · " + d.weight + " đề thi"));
+      row.append(head, ring(st.seen ? pct(st.ok, st.seen) : null, null, "sm"));
+      card.append(row, meter(pct(st.seen, st.total)),
+        el("div", "facts", "Đã làm " + st.seen + "/" + st.total + " câu"),
+        btn("Luyện domain này", () => quickQuiz({ mode: "practice", domain: k, pool: st.seen < st.total ? "new" : "all", length: 10 }), "secondary small"));
+      grid.appendChild(card);
+    });
+    sec.append(t, grid);
+    frag.appendChild(sec);
+
+    // what next
+    const next = el("div", "section");
+    next.appendChild(el("div", "section-title")).appendChild(el("h2", null, "Gợi ý cho bạn"));
+    const list = el("div", "next-list");
+    const weak = Object.entries(s.byModule).filter(([, m]) => m.seen >= 3).sort((a, b) => pct(a[1].ok, a[1].seen) - pct(b[1].ok, b[1].seen))[0];
+    const items = [];
+    if (weak && pct(weak[1].ok, weak[1].seen) < 80) {
+      items.push(["target", "Ôn phần yếu nhất: " + weak[0], (bank.moduleTitle[weak[0]] || "") + " · đúng " + pct(weak[1].ok, weak[1].seen) + "%",
+        () => quickQuiz({ mode: "practice", module: weak[0], domain: "all", pool: "all", length: 10 })]);
+    }
+    items.push(["retry", "Làm lại câu sai", s.wrong ? s.wrong + " câu lần gần nhất bạn trả lời sai" : "Chưa có câu sai nào",
+      s.wrong ? () => quickQuiz({ mode: "practice", pool: "wrong", length: Math.min(s.wrong, 20) }) : null]);
+    items.push(["flag", "Câu đã đánh dấu", s.flags ? s.flags + " câu bạn muốn xem lại" : "Nhấn Đánh dấu khi làm bài để lưu câu cần xem lại",
+      s.flags ? () => quickQuiz({ mode: "practice", pool: "flagged", length: Math.min(s.flags, 30) }) : null]);
+    items.push(["exam", "Thi thử như thật", "50 câu ngẫu nhiên, 100 phút, cần 70% để đạt",
+      () => quickQuiz({ mode: "exam", pool: "all", length: 50 })]);
+    items.forEach(([ic, title, sub, fn]) => {
+      const b = el("button", "next-item");
+      b.type = "button";
+      const i = el("span", "ic"); i.appendChild(icon(ic));
+      const tx = el("span", "txt"); tx.append(el("strong", null, title), el("span", null, sub));
+      b.append(i, tx, el("span", "go", "›"));
+      if (fn) b.addEventListener("click", fn); else b.disabled = true;
+      list.appendChild(b);
+    });
+    next.appendChild(list);
+    frag.appendChild(next);
+
+    if (user && user.is_anonymous) {
+      const p = el("p", "small muted section");
+      p.textContent = "Tiến độ đang lưu ở tài khoản dùng thử trên trình duyệt này. Đăng nhập Google (góc trên) để giữ trên mọi thiết bị.";
+      frag.appendChild(p);
+    }
+    homeEl.replaceChildren(frag);
+  }
+
+  // ================================================================== quiz
+  // 486 exam-style questions in five formats (single, multi, order, yesno, dropdown), tagged by exam domain
+  // and Microsoft Learn module. Practice mode checks each answer; exam mode is timed and scored at the end.
+  const TYPE_HINT = {
+    single: "Chọn 1 đáp án.",
+    multi: "Chọn {n} đáp án.",
+    order: "Chọn {n} bước theo đúng thứ tự (bấm vào bước đã chọn để bỏ).",
+    yesno: "Chọn Yes hoặc No cho từng mệnh đề.",
+    dropdown: "Chọn giá trị đúng cho từng chỗ trống.",
+  };
+  const EXAM_SECONDS_PER_QUESTION = 120;
+  const PASS_PCT = 70;
+  const quizEl = document.getElementById("quiz");
+  let session = null;        // the running quiz, or null
+  let showVi = false;
+  const setup = { mode: "practice", domain: "all", module: "all", pool: "all", length: "10" };
+
+  function startQuiz() {
+    if (session && !session.finished) { renderQuestion(); return; }
+    if (session && session.finished && session.resultNode) { quizEl.replaceChildren(session.resultNode); return; }
+    withData(quizEl, renderSetup);
+  }
+
+  function matching(o) {
+    const s = studyData;
+    return bank.questions.filter((q) =>
+      (o.domain === "all" || !o.domain || q.domain === o.domain) &&
+      (o.module === "all" || !o.module || q.module === o.module) &&
+      (o.pool === "all" || !o.pool ||
+        (o.pool === "new" && !(q.id in s.last)) ||
+        (o.pool === "wrong" && s.last[q.id] === false) ||
+        (o.pool === "flagged" && s.flags.has(q.id))));
+  }
+
+  // Start a quiz straight from the home or progress page.
+  async function quickQuiz(o) {
+    await Promise.all([loadBank(), loadStudy()]).catch(() => {});
+    if (!bank) return;
+    const opts = Object.assign({ mode: "practice", domain: "all", module: "all", pool: "all", length: 10 }, o);
+    const pool = matching(opts);
+    if (!pool.length) { toast("Không có câu nào phù hợp."); return; }
+    Object.assign(setup, { mode: opts.mode, domain: opts.domain, module: opts.module, pool: opts.pool, length: String(opts.length) });
+    beginSession(shuffle(pool.slice()).slice(0, Math.min(pool.length, opts.length)), opts);
+    go("quiz");
+  }
+
+  function chip(label, count, pressed, onClick, cls) {
+    const b = el("button", "chip" + (cls ? " " + cls : ""));
+    b.type = "button";
+    b.setAttribute("aria-pressed", pressed ? "true" : "false");
+    b.append(label);
+    if (count !== null && count !== undefined) b.append(" ", el("span", "n", String(count)));
+    b.addEventListener("click", onClick);
+    return b;
+  }
+
+  function renderSetup() {
+    const s = studyData;
+    const wrap = el("div");
+    const head = el("div", "page-head");
+    head.append(el("h1", null, "Luyện đề PL-300"),
+      el("p", null, bank.questions.length + " câu hỏi theo 4 domain và 20 module Microsoft Learn. Chọn cách bạn muốn ôn rồi bấm Bắt đầu."));
+    const card = el("div", "card setup");
+
+    const redraw = () => renderSetup();
+    // mode
+    const modeBox = el("div");
+    modeBox.appendChild(el("div", "label", "Chế độ"));
+    const modes = el("div", "mode-cards");
+    [["practice", "practice", "Luyện tập", "Chấm từng câu, xem giải thích và mẹo thi ngay."],
+      ["exam", "exam", "Thi thử", "Tính giờ 2 phút/câu, chấm điểm cuối bài, đạt từ " + PASS_PCT + "%."]].forEach(([v, ic, title, sub]) => {
+      const b = el("button", "mode-card");
+      b.type = "button";
+      b.setAttribute("aria-pressed", setup.mode === v ? "true" : "false");
+      const i = el("span", "ic"); i.appendChild(icon(ic));
+      const tx = el("span"); tx.append(el("strong", null, title), el("span", null, sub));
+      b.append(i, tx);
+      b.addEventListener("click", () => { setup.mode = v; redraw(); });
+      modes.appendChild(b);
+    });
+    modeBox.appendChild(modes);
+
+    // domain
+    const domBox = el("div");
+    domBox.appendChild(el("div", "label", "Domain"));
+    const domChips = el("div", "chips");
+    domChips.appendChild(chip("Tất cả", bank.questions.length, setup.domain === "all", () => { setup.domain = "all"; setup.module = "all"; redraw(); }));
+    DOMAIN_KEYS.forEach((k) => {
+      const n = bank.questions.filter((q) => q.domain === k).length;
+      domChips.appendChild(chip(DOMAINS[k].vi, n, setup.domain === k, () => { setup.domain = k; setup.module = "all"; redraw(); }, "d-" + k));
+    });
+    domBox.appendChild(domChips);
+
+    // module
+    const modBox = el("div");
+    const lab = el("label", "label", "Module Microsoft Learn"); lab.htmlFor = "q-module";
+    const sel = el("select"); sel.id = "q-module";
+    const mods = [...new Set(bank.questions.filter((q) => setup.domain === "all" || q.domain === setup.domain).map((q) => q.module))].sort();
+    [["all", "Tất cả module"]].concat(mods.map((id) => [id, id + " · " + (bank.moduleTitle[id] || id)])).forEach(([v, t]) => {
+      const o = el("option", null, t); o.value = v; sel.appendChild(o);
+    });
+    sel.value = setup.module;
+    sel.addEventListener("change", () => { setup.module = sel.value; redraw(); });
+    modBox.append(lab, sel);
+
+    // pool
+    const base = { domain: setup.domain, module: setup.module };
+    const poolBox = el("div");
+    poolBox.appendChild(el("div", "label", "Câu hỏi"));
+    const poolChips = el("div", "chips");
+    [["all", "Tất cả"], ["new", "Chưa làm"], ["wrong", "Làm sai lần trước"], ["flagged", "Đã đánh dấu"]].forEach(([v, t]) => {
+      poolChips.appendChild(chip(t, matching(Object.assign({ pool: v }, base)).length, setup.pool === v, () => { setup.pool = v; redraw(); }));
+    });
+    poolBox.appendChild(poolChips);
+
+    // length
+    const lenBox = el("div");
+    lenBox.appendChild(el("div", "label", "Số câu"));
+    const lenChips = el("div", "chips");
+    [["10", "10"], ["20", "20"], ["30", "30"], ["50", "50"], ["all", "Tất cả"]].forEach(([v, t]) => {
+      lenChips.appendChild(chip(t, null, setup.length === v, () => { setup.length = v; redraw(); }));
+    });
+    lenBox.appendChild(lenChips);
+
+    // start
+    const pool = matching(Object.assign({ pool: setup.pool }, base));
+    const n = setup.length === "all" ? pool.length : Math.min(pool.length, Number(setup.length));
+    const bar = el("div", "start-bar");
+    const start = btn("Bắt đầu " + n + " câu", () => {
+      beginSession(shuffle(pool.slice()).slice(0, n),
+        { mode: setup.mode, pool: setup.pool, domain: setup.domain, module: setup.module });
+    });
+    start.disabled = n === 0;
+    bar.append(start, el("span", "small muted", n === 0 ? "Không có câu nào khớp bộ lọc." :
+      setup.mode === "exam" ? "Thời gian: " + Math.round(n * EXAM_SECONDS_PER_QUESTION / 60) + " phút." :
+      summary().seen ? "Bạn đã làm " + summary().seen + "/" + bank.questions.length + " câu trong ngân hàng." : ""));
+
+    card.append(modeBox, domBox, modBox, poolBox, lenBox, bar);
+    wrap.append(head, card);
+    quizEl.replaceChildren(wrap);
+  }
+
+  function beginSession(questions, opts) {
+    session = {
+      id: crypto.randomUUID(), questions, opts, i: 0, answers: [], started: performance.now(),
+      deadline: opts.mode === "exam" ? Date.now() + questions.length * EXAM_SECONDS_PER_QUESTION * 1000 : null,
+      finished: false, checked: false,
+    };
+    if (sb) ensureUser().catch(() => {});
+    const area = opts.domain === "all" || !opts.domain ? "mixed" : DOMAINS[opts.domain].area;
+    track("quiz_started", { skill_area: area, quiz_length: questions.length, quiz_mode: opts.mode,
+      pool: opts.pool || "all", module: opts.module || "all" });
+    if (session.deadline) tickTimer();
+    if (currentView() === "quiz") renderQuestion();
+  }
+
+  function updateTimer() {
+    if (!session || !session.deadline) return 1;
+    const left = Math.max(0, session.deadline - Date.now());
+    const t = document.getElementById("q-timer");
+    if (t) { t.textContent = mmss(left); t.classList.toggle("low", left < 60000); }
+    return left;
+  }
+  function tickTimer() {  // one loop per exam session
+    if (!session || session.finished || !session.deadline) return;
+    if (updateTimer() === 0) { finishSession(true); return; }
+    setTimeout(tickTimer, 1000);
+  }
+
+  function renderQuestion() {
+    const q = session.questions[session.i];
+    const d = DOMAINS[q.domain];
+    session.shown = performance.now();
+    session.response = initialResponse(q);
+    session.checked = false;
+    const wrap = el("div", "runner");
+
+    const head = el("div", "run-head");
+    head.append(el("span", "count", "Câu " + (session.i + 1) + "/" + session.questions.length),
+      el("span", "badge d-" + q.domain, d.vi),
+      el("span", "mod", q.module + " · " + (bank.moduleTitle[q.module] || "")));
+    const tools = el("div", "tools");
+    if (session.opts.mode === "practice" && session.answers.length) {
+      tools.appendChild(el("span", "score-live", "Đúng " + session.answers.filter((a) => a.correct).length + "/" + session.answers.length));
+    }
+    if (session.deadline) { const t = el("span", "timer"); t.id = "q-timer"; t.setAttribute("aria-label", "Thời gian còn lại"); tools.appendChild(t); }
+    const vi = btn(showVi ? "EN" : "VI", () => { showVi = !showVi; rerenderStem(q); vi.textContent = showVi ? "EN" : "VI"; }, "secondary small");
+    vi.title = "Dịch đề sang tiếng Việt (phím V)";
+    const flagged = studyData.flags.has(q.id);
+    const fl = btn(flagged ? "Đã đánh dấu" : "Đánh dấu", () => toggleFlag(q, fl), flagged ? "flagged small" : "secondary small");
+    fl.title = "Lưu câu này để xem lại (phím F)";
+    tools.append(vi, fl);
+    head.appendChild(tools);
+    const prog = el("div", "progressbar"); const pi = el("i");
+    pi.style.width = pct(session.i, session.questions.length) + "%"; prog.appendChild(pi);
+    prog.setAttribute("role", "progressbar"); prog.setAttribute("aria-valuenow", String(session.i)); prog.setAttribute("aria-valuemax", String(session.questions.length));
+
+    const card = el("div", "card qcard");
+    card.id = "qcard";
+    const stemBox = el("div"); stemBox.id = "stem-box";
+    card.appendChild(stemBox);
+    const n = q.type === "multi" || q.type === "order" ? q.answer.length : 0;
+    card.appendChild(el("p", "hint", TYPE_HINT[q.type].replace("{n}", n)));
+    const body = el("div", "answer-area");
+    card.appendChild(body);
+
+    const actions = el("div", "actionbar");
+    actions.id = "q-actions";
+    wrap.append(head, prog, card, actions);
+    quizEl.replaceChildren(wrap);
+    rerenderStem(q);
+    renderAnswerInputs(q, body, false);
+    drawActions(q);
+    updateTimer();
+    window.scrollTo(0, 0);
+  }
+
+  function rerenderStem(q) {
+    const box = document.getElementById("stem-box");
+    if (!box) return;
+    box.innerHTML = "";
+    if (q.case && bank.cases[q.case]) {
+      const c = bank.cases[q.case];
+      const det = el("details", "case");
+      det.appendChild(el("summary", null, "Case study: " + c.title));
+      const body = el("div"); body.innerHTML = md(showVi && c.body_vi ? c.body_vi : c.body_en);
+      det.appendChild(body);
+      box.appendChild(det);
+    }
+    const stem = el("div", "stem"); stem.innerHTML = md(showVi && q.stem_vi ? q.stem_vi : q.stem);
+    box.appendChild(stem);
+    if (q.code) box.appendChild(el("pre", "code", q.code));
+    if (q.type === "yesno" && !session.checked) { const a = document.querySelector(".answer-area"); if (a) renderAnswerInputs(q, a, false); }
+  }
+
+  function drawActions(q) {
+    const a = document.getElementById("q-actions");
+    a.innerHTML = "";
+    const last = session.i === session.questions.length - 1;
+    let primary;
+    if (session.opts.mode === "practice" && !session.checked) primary = btn("Kiểm tra", () => submitAnswer(q));
+    else if (session.opts.mode === "practice") primary = btn(last ? "Xem kết quả" : "Câu tiếp theo", nextQuestion);
+    else primary = btn(last ? "Nộp bài" : "Câu tiếp theo", () => submitAnswer(q));
+    primary.id = "q-primary";
+    const end = btn(session.opts.mode === "exam" ? "Nộp bài sớm" : "Kết thúc", () => {
+      if (session.opts.mode === "exam" && !confirm("Nộp bài bây giờ? Các câu chưa làm sẽ tính là sai.")) return;
+      finishSession(false);
+    }, "secondary");
+    const keys = el("span", "shortcuts");
+    keys.innerHTML = "<span><kbd>1</kbd>–<kbd>5</kbd> chọn</span><span><kbd>Enter</kbd> " +
+      (session.opts.mode === "practice" ? "kiểm tra / tiếp" : "tiếp") + "</span><span><kbd>F</kbd> đánh dấu</span><span><kbd>V</kbd> tiếng Việt</span>";
+    a.append(primary, end, el("span", "spacer"), keys);
+  }
+
+  function nextQuestion() {
+    if (session.i === session.questions.length - 1) { finishSession(false); return; }
+    session.i += 1;
+    renderQuestion();
+  }
+
+  function initialResponse(q) {
+    if (q.type === "yesno") return q.statements.map(() => null);
+    if (q.type === "dropdown") return q.blanks.map(() => null);
+    return [];
+  }
+
+  function optionButton(text, key, selected, onClick, disabled) {
+    const b = el("button", "opt" + (selected ? " selected" : ""));
+    b.type = "button";
+    if (key) b.appendChild(el("span", "key", key));
+    const t = el("span"); t.innerHTML = inline(text); b.appendChild(t);
+    b.disabled = !!disabled;
+    b.setAttribute("aria-pressed", selected ? "true" : "false");
+    b.addEventListener("click", onClick);
+    return b;
+  }
+
+  // Draws the inputs for one question. With `review`, shows the learner's answer against the correct one.
+  function renderAnswerInputs(q, box, review, response) {
+    const resp = response || session.response;
+    box.innerHTML = "";
+    const redraw = () => renderAnswerInputs(q, box, review, response);
+    if (q.type === "single" || q.type === "multi") {
+      const list = el("div", "options");
+      list.setAttribute("role", q.type === "single" ? "radiogroup" : "group");
+      q.options.forEach((o) => {
+        const chosen = resp.includes(o.id);
+        const b = optionButton(o.text, o.id, chosen, () => {
+          if (q.type === "single") resp.splice(0, resp.length, o.id);
+          else if (chosen) resp.splice(resp.indexOf(o.id), 1); else resp.push(o.id);
+          redraw();
+        }, review);
+        if (review) b.classList.add(q.answer.includes(o.id) ? "correct" : chosen ? "wrong" : "plain");
+        list.appendChild(b);
+      });
+      box.appendChild(list);
+    } else if (q.type === "order") {
+      const seq = el("ol", "sequence");
+      seq.setAttribute("aria-label", "Thứ tự bạn đã chọn");
+      resp.forEach((id, k) => {
+        const o = q.options.find((x) => x.id === id);
+        const li = mdEl("li", review ? (q.answer[k] === id ? "correct" : "wrong") : null, o.text);
+        if (!review) { li.title = "Bấm để bỏ bước này"; li.addEventListener("click", () => { resp.splice(k, 1); redraw(); }); }
+        seq.appendChild(li);
+      });
+      if (!resp.length) seq.appendChild(el("li", "placeholder", "Các bước bạn chọn sẽ hiện ở đây, theo thứ tự."));
+      const list = el("div", "options");
+      q.options.filter((o) => !resp.includes(o.id)).forEach((o, k) => {
+        list.appendChild(optionButton(o.text, review ? null : String(k + 1), false,
+          () => { if (resp.length < q.answer.length) { resp.push(o.id); redraw(); } },
+          review || resp.length >= q.answer.length));
+      });
+      box.append(seq, list);
+      if (review) {
+        const right = el("ol", "sequence key");
+        q.answer.forEach((id) => right.appendChild(mdEl("li", "correct", q.options.find((x) => x.id === id).text)));
+        box.append(el("p", "hint", "Thứ tự đúng:"), right);
+      }
+    } else if (q.type === "yesno") {
+      q.statements.forEach((s, k) => {
+        const row = el("div", "statement");
+        row.appendChild(mdEl("div", null, showVi && s.text_vi ? s.text_vi : s.text));
+        const yn = el("div", "yn");
+        [["Yes", true], ["No", false]].forEach(([label, v]) => {
+          const b = optionButton(label, null, resp[k] === v, () => { resp[k] = v; redraw(); }, review);
+          if (review && resp[k] === v) b.classList.add(v === s.answer ? "correct" : "wrong");
+          if (review && v === s.answer && resp[k] !== v) b.classList.add("correct");
+          yn.appendChild(b);
+        });
+        row.appendChild(yn);
+        box.appendChild(row);
+      });
+    } else if (q.type === "dropdown") {
+      q.blanks.forEach((b, k) => {
+        const row = el("label", "blank");
+        row.appendChild(el("span", "code-label", b.label));
+        const s = el("select");
+        s.disabled = review;
+        const ph = el("option", null, "Chọn..."); ph.value = ""; s.appendChild(ph);
+        b.options.forEach((t, j) => { const o = el("option", null, t); o.value = j; s.appendChild(o); });
+        s.value = resp[k] === null ? "" : String(resp[k]);
+        s.addEventListener("change", () => { resp[k] = s.value === "" ? null : Number(s.value); });
+        row.appendChild(s);
+        if (review) row.appendChild(el("span", resp[k] === b.answer ? "correct" : "wrong",
+          resp[k] === b.answer ? "✓ Đúng" : "Đáp án: " + b.options[b.answer]));
+        box.appendChild(row);
+      });
+    }
+  }
+
+  function isComplete(q, r) {
+    if (q.type === "single") return r.length === 1;
+    if (q.type === "multi") return r.length > 0;
+    if (q.type === "order") return r.length === q.answer.length;
+    return r.every((x) => x !== null);
+  }
+  function isCorrect(q, r) {
+    if (q.type === "single" || q.type === "order") return r.join() === q.answer.join();
+    if (q.type === "multi") return r.slice().sort().join() === q.answer.slice().sort().join();
+    if (q.type === "yesno") return q.statements.every((s, k) => r[k] === s.answer);
+    return q.blanks.every((b, k) => r[k] === b.answer);
+  }
+
+  function submitAnswer(q) {
+    const r = session.response;
+    const actions = document.getElementById("q-actions");
+    if (!isComplete(q, r)) {
+      const old = actions.querySelector(".error"); if (old) old.remove();
+      actions.insertBefore(el("span", "error", q.type === "multi" ? "Hãy chọn đáp án trước." : "Hãy hoàn thành câu trả lời trước."), actions.querySelector(".spacer"));
+      return;
+    }
+    const correct = isCorrect(q, r);
+    const ms = Math.round(performance.now() - session.shown);
+    session.answers.push({ q, response: r.slice(), correct, ms });
+    const area = DOMAINS[q.domain].area;
+    track("quiz_answered", { skill_area: area, question_type: q.type, module: q.module, quiz_mode: session.opts.mode,
+      is_correct: correct ? 1 : 0, time_to_answer_ms: ms, question_id: q.id });
+    saveAttempt({ session_id: session.id, question_id: q.id, skill_area: area, module: q.module, question_type: q.type,
+      mode: session.opts.mode, is_correct: correct, time_to_answer_ms: ms });
+    studyData.last[q.id] = correct;
+    studyData.attempts.push({ question_id: q.id, is_correct: correct, created_at: new Date().toISOString(), skill_area: area, module: q.module });
+    if (session.opts.mode === "exam") { nextQuestion(); return; }
+
+    // Practice: show the result and the explanation, then Next.
+    session.checked = true;
+    const card = document.getElementById("qcard");
+    renderAnswerInputs(q, card.querySelector(".answer-area"), true, r);
+    const ex = explanation(q, correct);
+    card.appendChild(ex);
+    drawActions(q);
+    ex.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }
+
+  function explanation(q, correct) {
+    const box = el("div", "explain " + (correct ? "ok" : "ko"));
+    box.appendChild(el("div", "verdict", correct ? "✓ Chính xác!" : "✗ Chưa đúng"));
+    const ex = el("div"); ex.innerHTML = md(q.explain_vi); box.appendChild(ex);
+    if (q.tip_vi) {
+      const tip = el("div", "tip");
+      tip.innerHTML = '<span class="lbl">💡 Mẹo thi</span>' + md(q.tip_vi);
+      box.appendChild(tip);
+    }
+    if (q.ref && q.ref.url) {
+      const a = el("a", null, "Đọc thêm trên Microsoft Learn: " + q.ref.title + " ↗");
+      a.href = q.ref.url; a.target = "_blank"; a.rel = "noopener";
+      a.addEventListener("click", () => {
+        const u = new URL(q.ref.url);
+        track("doc_link_clicked", { link_domain: u.hostname, link_path: u.pathname.slice(0, 100), provider: "quiz" });
+      });
+      box.appendChild(a);
+    }
+    return box;
+  }
+
+  async function toggleFlag(q, button) {
+    const on = !studyData.flags.has(q.id);
+    if (on) studyData.flags.add(q.id); else studyData.flags.delete(q.id);
+    track("question_flagged", { question_id: q.id, skill_area: DOMAINS[q.domain].area, flagged: on ? 1 : 0 });
+    if (button) { button.textContent = on ? "Đã đánh dấu" : "Đánh dấu"; button.className = on ? "flagged small" : "secondary small"; }
+    toast(on ? "Đã đánh dấu câu " + q.id + " để xem lại." : "Đã bỏ đánh dấu.");
+    if (!sb) return;
+    try {
+      await ensureUser();
+      const res = on ? await sb.from("flags").insert({ question_id: q.id })
+        : await sb.from("flags").delete().eq("question_id", q.id);
+      if (res.error && res.error.code !== "23505") throw res.error;  // 23505: already flagged
+    } catch (e) {
+      track("error_shown", { error_type: "save_failed", provider: "supabase" });
+      toast("Chưa lưu được đánh dấu. Kiểm tra kết nối mạng.");
+    }
+  }
+
+  // Keyboard: 1-9 choose, Enter check/next, F flag, V Vietnamese.
+  document.addEventListener("keydown", (e) => {
+    if (currentView() !== "quiz" || !session || session.finished || e.ctrlKey || e.metaKey || e.altKey) return;
+    const tag = (e.target.tagName || "").toLowerCase();
+    if (tag === "select" || tag === "textarea" || tag === "input") return;
+    const k = e.key.toLowerCase();
+    if (k === "enter") {
+      const p = document.getElementById("q-primary");
+      if (p && e.target !== p) { e.preventDefault(); p.click(); }
+      return;
+    }
+    if (k === "f") { const b = [...document.querySelectorAll(".run-head .tools button")].pop(); if (b) b.click(); return; }
+    if (k === "v") { const b = document.querySelector(".run-head .tools button"); if (b) b.click(); return; }
+    const n = /^[1-9]$/.test(k) ? Number(k) : null;
+    if (n && !session.checked) {
+      const opts = [...document.querySelectorAll(".answer-area .options .opt:not(:disabled)")];
+      if (opts[n - 1]) { opts[n - 1].click(); e.preventDefault(); }
+    }
+  });
+
+  // ---------------------------------------------------------------- results
+  function finishSession(timedOut) {
+    if (!session || session.finished) return;
+    session.finished = true;
+    const s = session;
+    const total = s.questions.length;
+    const score = s.answers.filter((a) => a.correct).length;
+    const p = pct(score, total);
+    const passed = p >= PASS_PCT;
+    const duration = performance.now() - s.started;
+    const area = s.opts.domain === "all" || !s.opts.domain ? "mixed" : DOMAINS[s.opts.domain].area;
+    track("quiz_completed", { skill_area: area, quiz_length: total, score, duration_ms: Math.round(duration),
+      quiz_mode: s.opts.mode, passed: passed ? 1 : 0 });
+
+    const wrap = el("div", "runner");
+    const top = el("div", "card result");
+    top.appendChild(ring(p, "điểm", "lg " + (passed ? "ok" : "ko")));
+    const info = el("div");
+    if (s.opts.mode === "exam") info.appendChild(el("span", "verdict-badge " + (passed ? "ok" : "ko"), passed ? "Đạt" : "Chưa đạt (cần " + PASS_PCT + "%)"));
+    info.append(el("h1", null, score + "/" + total + " câu đúng"),
+      el("p", "muted", "Thời gian " + mmss(duration) +
+        (s.answers.length < total ? " · " + (total - s.answers.length) + " câu chưa làm" : "") +
+        (timedOut ? " · hết giờ" : "") + "."));
+    const acts = el("div", "actionbar");
+    const wrong = s.answers.filter((a) => !a.correct).map((a) => a.q);
+    if (wrong.length) acts.appendChild(btn("Làm lại " + wrong.length + " câu sai", () =>
+      beginSession(shuffle(wrong.slice()), Object.assign({}, s.opts, { pool: "retry" }))));
+    acts.appendChild(btn("Bài mới", () => { session = null; startQuiz(); }, wrong.length ? "secondary" : null));
+    acts.appendChild(btn("Về tổng quan", () => { session = null; go("home"); }, "ghost"));
+    info.appendChild(acts);
+    top.appendChild(info);
+    wrap.appendChild(top);
+
+    const byDomain = {};
+    s.answers.forEach((a) => { const d = byDomain[a.q.domain] = byDomain[a.q.domain] || [0, 0]; d[1] += 1; if (a.correct) d[0] += 1; });
+    if (Object.keys(byDomain).length) {
+      const sec = el("div", "section card");
+      sec.appendChild(el("h2", null, "Theo domain"));
+      const rows = el("div", "domain-rows");
+      DOMAIN_KEYS.filter((d) => byDomain[d]).forEach((d) => {
+        const [ok, n] = byDomain[d];
+        const r = el("div", "domain-row d-" + d);
+        const line = el("div", "top-line"); line.append(el("span", "badge d-" + d, DOMAINS[d].vi), el("strong", null, ok + "/" + n + " · " + pct(ok, n) + "%"));
+        r.append(line, meter(pct(ok, n)));
+        rows.appendChild(r);
+      });
+      sec.appendChild(rows);
+      wrap.appendChild(sec);
+    }
+
+    const review = el("div", "section");
+    review.appendChild(el("div", "section-title")).appendChild(el("h2", null, "Xem lại từng câu"));
+    const list = el("div", "review-list");
+    s.answers.forEach((a, k) => {
+      const det = el("details");
+      const sum = el("summary");
+      sum.append(el("span", "mark " + (a.correct ? "ok" : "ko"), a.correct ? "✓" : "✗"),
+        el("span", "t", (k + 1) + ". " + a.q.stem.split("\n")[0]));
+      det.appendChild(sum);
+      det.addEventListener("toggle", () => {
+        if (!det.open || det.dataset.drawn) return;
+        det.dataset.drawn = "1";
+        const body = el("div", "body");
+        const stem = el("div", "stem"); stem.innerHTML = md(a.q.stem);
+        const box = el("div", "answer-area");
+        renderAnswerInputs(a.q, box, true, a.response);
+        body.append(stem, a.q.code ? el("pre", "code", a.q.code) : el("span"), box, explanation(a.q, a.correct));
+        det.appendChild(body);
+      });
+      list.appendChild(det);
+    });
+    if (!s.answers.length) list.appendChild(el("p", "muted", "Chưa có câu nào được trả lời."));
+    review.appendChild(list);
+    wrap.appendChild(review);
+    s.resultNode = wrap;
+    quizEl.replaceChildren(wrap);
+    window.scrollTo(0, 0);
+  }
+
+  // ================================================================== progress
+  const progressEl = document.getElementById("progress");
+
+  function renderProgress() { withData(progressEl, drawProgress); }
+
+  function drawProgress() {
+    const s = summary();
+    const frag = document.createDocumentFragment();
+    if (!s.answers) {
+      const e = el("div", "card empty");
+      e.append(el("h2", null, "Chưa có dữ liệu"), el("p", null, "Làm vài câu hỏi, tiến độ của bạn sẽ hiện ở đây."),
+        btn("Luyện 10 câu", () => quickQuiz({ mode: "practice", pool: "new", length: 10 })));
+      progressEl.replaceChildren(e);
+      return;
+    }
+    const stats = el("div", "stats");
+    [[s.answers, "lượt trả lời"], [s.seen + "/" + bank.questions.length, "câu đã làm"], [s.accuracy + "%", "đúng trên mọi lượt"],
+      [s.streak + " ngày", "chuỗi ngày học"]].forEach(([v, k]) => {
+      const st = el("div", "stat"); st.append(el("div", "v", String(v)), el("div", "k", k)); stats.appendChild(st);
+    });
+    frag.appendChild(stats);
+
+    // domains + activity
+    const two = el("div", "grid cols-2 section");
+    const dc = el("div", "card");
+    dc.appendChild(el("h2", null, "Theo domain"));
+    const rows = el("div", "domain-rows");
+    DOMAIN_KEYS.forEach((k) => {
+      const d = s.byDomain[k];
+      const r = el("div", "domain-row d-" + k);
+      const line = el("div", "top-line");
+      line.append(el("span", "badge d-" + k, DOMAINS[k].vi), el("span", "small muted", d.seen ? pct(d.ok, d.seen) + "% đúng · " + d.seen + "/" + d.total + " câu" : "chưa làm"));
+      r.append(line, meter(d.seen ? pct(d.ok, d.seen) : 0));
+      rows.appendChild(r);
+    });
+    dc.appendChild(rows);
+    const ac = el("div", "card");
+    ac.appendChild(el("h2", null, "Hoạt động 14 ngày"));
+    const counts = {};
+    studyData.attempts.forEach((a) => { const k = dayKey(a.created_at); counts[k] = (counts[k] || 0) + 1; });
+    const days = [];
+    for (let i = 13; i >= 0; i--) { const d = new Date(); d.setDate(d.getDate() - i); days.push(d); }
+    const max = Math.max(1, ...days.map((d) => counts[dayKey(d)] || 0));
+    const act = el("div", "activity");
+    act.setAttribute("role", "img");
+    act.setAttribute("aria-label", "Số câu trả lời mỗi ngày trong 14 ngày qua");
+    days.forEach((d) => {
+      const c = counts[dayKey(d)] || 0;
+      const col = el("div", "day");
+      const bar = el("i", c ? null : "zero"); bar.style.height = Math.max(3, (c / max) * 86) + "px"; bar.title = d.getDate() + "/" + (d.getMonth() + 1) + ": " + c + " câu";
+      col.append(bar, el("span", null, String(d.getDate())));
+      act.appendChild(col);
+    });
+    ac.appendChild(act);
+    two.append(dc, ac);
+    frag.appendChild(two);
+
+    // modules
+    const mc = el("div", "card section");
+    const mt = el("div", "section-title"); mt.append(el("h2", null, "Theo module Microsoft Learn"), el("span", "small muted", "Sắp xếp từ yếu đến mạnh"));
+    mc.appendChild(mt);
+    const tw = el("div", "table-wrap");
+    const table = el("table", "table");
+    table.innerHTML = '<thead><tr><th>Module</th><th>Domain</th><th class="num">Đã làm</th><th class="num">Đúng</th><th></th></tr></thead>';
+    const tb = el("tbody");
+    Object.entries(s.byModule).sort((a, b) => {
+      const pa = a[1].seen ? pct(a[1].ok, a[1].seen) : 101, pb = b[1].seen ? pct(b[1].ok, b[1].seen) : 101;
+      return pa - pb || a[0].localeCompare(b[0]);
+    }).forEach(([id, m]) => {
+      const dom = bank.moduleDomain[id];
+      const tr = el("tr");
+      const name = el("td"); name.append(el("strong", null, id + " "), el("span", "small", bank.moduleTitle[id] || ""));
+      const dtd = el("td"); dtd.appendChild(el("span", "badge d-" + dom, DOMAINS[dom].vi));
+      const acc = el("td", "num");
+      if (m.seen) { const mm = meter(pct(m.ok, m.seen)); mm.classList.add("d-" + dom); acc.append(mm, " " + pct(m.ok, m.seen) + "%"); } else acc.textContent = "–";
+      const go = el("td", "num"); go.appendChild(btn("Luyện", () => quickQuiz({ mode: "practice", domain: "all", module: id, pool: "all", length: 10 }), "secondary small"));
+      tr.append(name, dtd, el("td", "num", m.seen + "/" + m.total), acc, go);
+      tb.appendChild(tr);
+    });
+    table.appendChild(tb);
+    tw.appendChild(table);
+    mc.appendChild(tw);
+    frag.appendChild(mc);
+
+    const foot = el("div", "section");
+    if (user && user.is_anonymous) foot.appendChild(el("p", "small muted", "Tiến độ đang lưu ở tài khoản dùng thử trên trình duyệt này. Đăng nhập Google (góc trên) để giữ trên mọi thiết bị."));
+    foot.appendChild(btn("Xóa toàn bộ tiến độ", deleteProgress, "danger small"));
+    frag.appendChild(foot);
+    progressEl.replaceChildren(frag);
+  }
+
+  async function deleteProgress() {
+    if (!confirm("Xóa toàn bộ câu trả lời, câu đã đánh dấu và lịch sử hỏi AI của bạn? Không thể hoàn tác.")) return;
+    const results = await Promise.all(["quiz_attempts", "flags", "chat_messages"].map((t) =>
+      sb.from(t).delete().eq("user_id", user.id)));
+    if (results.find((r) => r.error)) { toast("Chưa xóa được hết dữ liệu, hãy thử lại."); return; }
+    track("progress_deleted", {});
+    studyData = null;
+    toast("Đã xóa tiến độ.");
+    renderProgress();
+  }
+
+  // ================================================================== ask the coach
   const AREAS = [
     ["manage_secure", /\b(workspace|row[- ]level security|\brls\b|gateway|scheduled refresh|sensitivity label|deployment pipeline|permission|share|publish|power bi service app)\b/i],
     ["prepare_data", /\b(power query|\bm\b language|transform|clean|merge|append|data source|dataflow|data profil|unpivot|null value)/i],
@@ -151,25 +1066,26 @@
     return "other";
   }
 
-  // ------------------------------------------------------------------ ask the coach
   const chat = document.getElementById("chat");
   const form = document.getElementById("ask-form");
   const box = document.getElementById("question");
   let questionIndex = 0;
+  const suggest = document.getElementById("ask-suggest");
+  ["Khi nào dùng calculated column thay vì measure?", "CALCULATE thay đổi filter context như thế nào?", "Cách cấu hình row-level security (RLS)?"].forEach((t) => {
+    suggest.appendChild(chip(t, null, false, () => { box.value = t; box.focus(); }));
+  });
 
   function bubble(cls, text) {
-    const el = document.createElement("div");
-    el.className = "msg " + cls;
-    el.textContent = text;
-    chat.appendChild(el);
-    el.scrollIntoView({ behavior: "smooth", block: "end" });
-    return el;
+    const b = el("div", "msg " + cls, text);
+    chat.appendChild(b);
+    b.scrollIntoView({ behavior: "smooth", block: "end" });
+    return b;
   }
 
   async function callCoach(question, area, deeper) {
     if (!CFG.coachApiUrl) {
       return { provider: "stub", model: "none", skill_area: area, input_tokens: 0, output_tokens: 0, is_fallback: 0,
-        answer: "The AI coach goes live in week 2. This placeholder lets the tracking be tested end to end.",
+        answer: "AI coach đang được phát triển. Trong lúc chờ, bạn có thể xem hướng dẫn ôn thi chính thức của PL-300 bên dưới, hoặc luyện câu hỏi theo đúng chủ đề ở trang Luyện đề.",
         links: [{ title: "PL-300 study guide (Microsoft Learn)", url: "https://learn.microsoft.com/credentials/certifications/resources/study-guides/pl-300" }] };
     }
     const r = await fetch(CFG.coachApiUrl, { method: "POST", headers: { "Content-Type": "application/json" },
@@ -180,42 +1096,30 @@
   }
 
   function renderAnswer(res, question, area) {
-    const el = bubble("bot", res.answer);
+    const b = bubble("bot", res.answer);
     if (res.links && res.links.length) {
-      const list = document.createElement("div");
-      list.className = "meta";
-      list.append("Sources:");
+      const list = el("div", "meta");
+      list.append("Nguồn:");
       res.links.forEach((l) => {
-        const a = document.createElement("a");
-        a.href = l.url; a.textContent = l.title; a.target = "_blank"; a.rel = "noopener";
+        const a = el("a", null, l.title);
+        a.href = l.url; a.target = "_blank"; a.rel = "noopener";
         a.addEventListener("click", () => {
           const u = new URL(l.url);
           track("doc_link_clicked", { link_domain: u.hostname, link_path: u.pathname.slice(0, 100), provider: res.provider });
         });
         list.appendChild(a);
       });
-      el.appendChild(list);
+      b.appendChild(list);
     }
-    const meta = document.createElement("div");
-    meta.className = "meta";
-    meta.append("Was this helpful?");
+    const meta = el("div", "meta");
+    meta.append("Câu trả lời có hữu ích không?");
     const rate = (rating) => () => {
       track("answer_rated", { rating: rating, provider: res.provider, model: res.model, skill_area: area });
-      meta.textContent = rating === "helpful" ? "Thanks - noted as helpful." : "Thanks - noted as not helpful.";
+      meta.textContent = "Cảm ơn bạn đã đánh giá!";
     };
-    [["Yes", "helpful"], ["No", "not_helpful"]].forEach(([label, value]) => {
-      const b = document.createElement("button");
-      b.className = "secondary"; b.textContent = label; b.addEventListener("click", rate(value));
-      meta.appendChild(b);
-    });
-    const more = document.createElement("button");
-    more.className = "secondary"; more.textContent = "Explain in more depth";
-    more.addEventListener("click", () => {
-      track("explain_more_clicked", { provider: res.provider, skill_area: area });
-      ask(question, true);
-    });
-    meta.appendChild(more);
-    el.appendChild(meta);
+    meta.append(btn("Có", rate("helpful"), "secondary"), btn("Không", rate("not_helpful"), "secondary"),
+      btn("Giải thích sâu hơn", () => { track("explain_more_clicked", { provider: res.provider, skill_area: area }); ask(question, true); }, "secondary"));
+    b.appendChild(meta);
   }
 
   async function ask(question, deeper) {
@@ -235,7 +1139,7 @@
     } catch (err) {
       const type = err.type || (err.name === "AbortError" ? "timeout" : "network");
       track("error_shown", { error_type: type, provider: "unknown" });
-      bubble("bot", "Sorry - the coach could not answer (" + type + "). Please try again.");
+      bubble("bot", "Xin lỗi, chưa trả lời được (" + type + "). Hãy thử lại.");
     }
   }
 
@@ -247,536 +1151,6 @@
     box.value = "";
     ask(q, false);
   });
-
-  // ------------------------------------------------------------------ quiz (question bank: site/data/questions.json)
-  // 486 exam-style questions in five formats (single, multi, order, yesno, dropdown), tagged by exam domain
-  // and Microsoft Learn module. Practice mode checks each answer; exam mode is timed and scored at the end.
-  const DOMAINS = {
-    prepare: { area: "prepare_data", label: "Prepare the data" },
-    model: { area: "model_data", label: "Model the data" },
-    visualize: { area: "visualize_analyze", label: "Visualize and analyze the data" },
-    manage: { area: "manage_secure", label: "Manage and secure Power BI" },
-  };
-  const TYPE_HINT = {
-    single: "Choose one answer.",
-    multi: "Choose {n} answers.",
-    order: "Put {n} actions in the right order: click them in sequence.",
-    yesno: "Answer Yes or No for each statement.",
-    dropdown: "Choose the right option for each blank.",
-  };
-  const EXAM_SECONDS_PER_QUESTION = 120;
-  const PASS_PCT = 70;
-  const quizEl = document.getElementById("quiz");
-  let bank = null;           // { questions, cases, paths, moduleTitle }
-  let session = null;        // the running quiz, or null
-  let history = { last: {}, flags: new Set() };
-  let showVi = false;
-
-  async function loadBank() {
-    if (bank) return bank;
-    const r = await fetch("data/questions.json?v=" + CFG.appVersion);
-    if (!r.ok) throw new Error("question bank " + r.status);
-    const d = await r.json();
-    const moduleTitle = {};
-    d.paths.forEach((p) => p.modules.forEach((m) => { moduleTitle[m.id] = m.title; }));
-    bank = { questions: d.questions, cases: Object.fromEntries(d.cases.map((c) => [c.id, c])), paths: d.paths, moduleTitle };
-    return bank;
-  }
-
-  // The learner's last result per question and their flags, from Supabase (empty before the first save).
-  async function loadHistory() {
-    history = { last: {}, flags: new Set() };
-    if (!sb) return;
-    await authReady;
-    if (!user) return;
-    const [attempts, flags] = await Promise.all([
-      sb.from("quiz_attempts").select("question_id,is_correct,created_at").order("created_at", { ascending: true }).limit(5000),
-      sb.from("flags").select("question_id"),
-    ]);
-    (attempts.data || []).forEach((a) => { history.last[a.question_id] = a.is_correct; });
-    (flags.data || []).forEach((f) => history.flags.add(f.question_id));
-  }
-
-  // Tiny, safe Markdown for the explanations: escape first, then **bold**, `code`, lists and line breaks.
-  function esc(s) { return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
-  function inline(s) { return esc(s).replace(/`([^`]+)`/g, "<code>$1</code>").replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>"); }
-  function mdEl(tag, cls, text) { const e = el(tag, cls); e.innerHTML = inline(text); return e; }
-  function md(text) {
-    const out = []; let list = null;
-    String(text || "").split("\n").forEach((line) => {
-      const m = line.match(/^\s*(?:[-*]|\d+\.)\s+(.*)$/);
-      if (m) { if (!list) { list = []; out.push(list); } list.push(inline(m[1])); return; }
-      list = null;
-      if (line.trim()) out.push("<p>" + inline(line) + "</p>");
-    });
-    return out.map((x) => (Array.isArray(x) ? "<ul>" + x.map((li) => "<li>" + li + "</li>").join("") + "</ul>" : x)).join("");
-  }
-
-  // One row per answer in quiz_attempts; Row Level Security fills and checks user_id.
-  async function saveAttempt(row) {
-    if (!sb) return;
-    try {
-      await ensureUser();
-      const { error } = await sb.from("quiz_attempts").insert(row);
-      if (error) throw error;
-    } catch (e) {
-      track("error_shown", { error_type: "save_failed", provider: "supabase" });
-      console.warn("[progress] attempt not saved", e);
-    }
-  }
-
-  function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
-
-  // ---------------------------------------------------------------- setup screen
-  async function startQuiz() {
-    if (session && !session.finished) { renderQuestion(); return; }
-    quizEl.innerHTML = "";
-    quizEl.append(el("p", "muted", "Loading the question bank..."));
-    try {
-      await Promise.all([loadBank(), loadHistory()]);
-    } catch (e) {
-      track("error_shown", { error_type: "bank_load", provider: "site" });
-      quizEl.innerHTML = ""; quizEl.append(el("p", "error", "Could not load the questions. Please reload the page."));
-      return;
-    }
-    renderSetup();
-  }
-
-  function selectField(id, label, options) {
-    const wrap = el("label", "field");
-    wrap.append(el("span", null, label));
-    const s = document.createElement("select");
-    s.id = id;
-    options.forEach(([value, text]) => { const o = document.createElement("option"); o.value = value; o.textContent = text; s.appendChild(o); });
-    wrap.appendChild(s);
-    return [wrap, s];
-  }
-
-  function renderSetup() {
-    quizEl.innerHTML = "";
-    const form = el("div", "setup");
-    const [dWrap, dSel] = selectField("q-domain", "Exam domain",
-      [["all", "All domains"]].concat(Object.entries(DOMAINS).map(([k, v]) => [k, v.label])));
-    const [mWrap, mSel] = selectField("q-module", "Learn module", [["all", "All modules"]]);
-    const [pWrap, pSel] = selectField("q-pool", "Questions",
-      [["all", "All"], ["new", "Not answered yet"], ["wrong", "Answered wrong last time"], ["flagged", "Flagged"]]);
-    const [lWrap, lSel] = selectField("q-length", "Length", [["10", "10"], ["20", "20"], ["30", "30"], ["all", "All matching"]]);
-    const [xWrap, xSel] = selectField("q-mode", "Mode",
-      [["practice", "Practice: check each answer"], ["exam", "Exam: timed, " + PASS_PCT + "% to pass"]]);
-    const count = el("p", "muted small");
-    const start = accountButton("Start", () => {
-      const pool = matching();
-      if (!pool.length) return;
-      const n = lSel.value === "all" ? pool.length : Math.min(pool.length, Number(lSel.value));
-      beginSession(shuffle(pool.slice()).slice(0, n), {
-        mode: xSel.value, pool: pSel.value, domain: dSel.value, module: mSel.value,
-      });
-    });
-
-    const modulesFor = (domain) => {
-      const ids = new Set(bank.questions.filter((q) => domain === "all" || q.domain === domain).map((q) => q.module));
-      return [...ids].sort().map((id) => [id, id + " - " + (bank.moduleTitle[id] || id)]);
-    };
-    const fillModules = () => {
-      mSel.innerHTML = "";
-      [["all", "All modules"]].concat(modulesFor(dSel.value)).forEach(([v, t]) => {
-        const o = document.createElement("option"); o.value = v; o.textContent = t; mSel.appendChild(o);
-      });
-    };
-    function matching() {
-      return bank.questions.filter((q) =>
-        (dSel.value === "all" || q.domain === dSel.value) &&
-        (mSel.value === "all" || q.module === mSel.value) &&
-        (pSel.value === "all" ||
-          (pSel.value === "new" && !(q.id in history.last)) ||
-          (pSel.value === "wrong" && history.last[q.id] === false) ||
-          (pSel.value === "flagged" && history.flags.has(q.id))));
-    }
-    const refresh = () => {
-      const n = matching().length;
-      count.textContent = n + " matching question" + (n === 1 ? "" : "s") + ".";
-      start.disabled = n === 0;
-    };
-    dSel.addEventListener("change", () => { fillModules(); refresh(); });
-    [mSel, pSel].forEach((s) => s.addEventListener("change", refresh));
-    fillModules(); refresh();
-
-    const answered = Object.keys(history.last).length;
-    form.append(dWrap, mWrap, pWrap, lWrap, xWrap);
-    quizEl.append(
-      el("p", "muted small", bank.questions.length + " questions in the bank" +
-        (answered ? ", " + answered + " answered so far." : ".")),
-      form, count, start);
-  }
-
-  // ---------------------------------------------------------------- running a quiz
-  function beginSession(questions, opts) {
-    session = {
-      id: crypto.randomUUID(), questions, opts, i: 0, answers: [], started: performance.now(),
-      deadline: opts.mode === "exam" ? Date.now() + questions.length * EXAM_SECONDS_PER_QUESTION * 1000 : null,
-      finished: false,
-    };
-    if (sb) ensureUser().catch(() => {});
-    const area = opts.domain === "all" ? "mixed" : DOMAINS[opts.domain].area;
-    track("quiz_started", { skill_area: area, quiz_length: questions.length, quiz_mode: opts.mode,
-      pool: opts.pool, module: opts.module });
-    if (session.deadline) tickTimer();
-    renderQuestion();
-  }
-
-  function updateTimer() {
-    if (!session || !session.deadline) return 1;
-    const left = Math.max(0, session.deadline - Date.now());
-    const t = document.getElementById("q-timer");
-    if (t) t.textContent = Math.floor(left / 60000) + ":" + String(Math.floor(left / 1000) % 60).padStart(2, "0");
-    return left;
-  }
-  function tickTimer() {  // one loop per exam session
-    if (!session || session.finished || !session.deadline) return;
-    if (updateTimer() === 0) { finishSession(true); return; }
-    setTimeout(tickTimer, 1000);
-  }
-
-  function renderQuestion() {
-    const q = session.questions[session.i];
-    const dom = DOMAINS[q.domain];
-    session.shown = performance.now();
-    session.response = initialResponse(q);
-    quizEl.innerHTML = "";
-
-    const bar = el("div", "q-bar");
-    bar.append(el("span", "tag", "Question " + (session.i + 1) + " / " + session.questions.length + " - " + dom.label +
-      " - " + q.module + " " + (bank.moduleTitle[q.module] || "")));
-    const tools = el("span", "q-tools");
-    if (session.deadline) { const t = el("span", "timer"); t.id = "q-timer"; tools.appendChild(t); }
-    const flagged = history.flags.has(q.id);
-    tools.append(
-      accountButton(showVi ? "English" : "Tiếng Việt", () => { showVi = !showVi; renderQuestion(); }, "secondary"),
-      accountButton(flagged ? "Flagged" : "Flag", () => toggleFlag(q), flagged ? "flagged" : "secondary"));
-    bar.appendChild(tools);
-    quizEl.appendChild(bar);
-    updateTimer();
-
-    const card = el("div", "quiz-q");
-    if (q.case && bank.cases[q.case]) {
-      const c = bank.cases[q.case];
-      const det = document.createElement("details");
-      det.className = "case";
-      det.append(el("summary", null, "Case study: " + c.title));
-      det.insertAdjacentHTML("beforeend", md(showVi && c.body_vi ? c.body_vi : c.body_en));
-      card.appendChild(det);
-    }
-    const stem = el("div", "text");
-    stem.innerHTML = md(showVi && q.stem_vi ? q.stem_vi : q.stem);
-    card.appendChild(stem);
-    if (q.code) card.appendChild(el("pre", "code", q.code));
-    const n = q.type === "multi" || q.type === "order" ? q.answer.length : 0;
-    card.appendChild(el("p", "muted small", TYPE_HINT[q.type].replace("{n}", n)));
-    const body = el("div", "answer-area");
-    card.appendChild(body);
-    renderAnswerInputs(q, body, false);
-    quizEl.appendChild(card);
-
-    const actions = el("div", "q-actions");
-    const last = session.i === session.questions.length - 1;
-    if (session.opts.mode === "practice") {
-      actions.appendChild(accountButton("Check", () => submitAnswer(q, card, actions)));
-    } else {
-      actions.appendChild(accountButton(last ? "Finish" : "Next", () => { submitAnswer(q, card, actions); }));
-    }
-    actions.appendChild(accountButton("End quiz", () => finishSession(false), "secondary"));
-    quizEl.appendChild(actions);
-  }
-
-  function initialResponse(q) {
-    if (q.type === "yesno") return q.statements.map(() => null);
-    if (q.type === "dropdown") return q.blanks.map(() => null);
-    return [];
-  }
-
-  function optionButton(text, selected, onClick, disabled) {
-    const b = document.createElement("button");
-    b.className = "opt" + (selected ? " selected" : "");
-    b.innerHTML = inline(text);
-    b.disabled = !!disabled;
-    b.addEventListener("click", onClick);
-    return b;
-  }
-
-  // Draws the inputs for one question. With `review`, shows the learner's answer against the correct one.
-  function renderAnswerInputs(q, box, review, response) {
-    const resp = response || session.response;
-    box.innerHTML = "";
-    const redraw = () => renderAnswerInputs(q, box, review, response);
-    if (q.type === "single" || q.type === "multi") {
-      const list = el("div", "options");
-      q.options.forEach((o) => {
-        const chosen = resp.includes(o.id);
-        const b = optionButton(o.id + ". " + o.text, chosen, () => {
-          if (q.type === "single") resp.splice(0, resp.length, o.id);
-          else if (chosen) resp.splice(resp.indexOf(o.id), 1); else resp.push(o.id);
-          redraw();
-        }, review);
-        if (review) b.classList.add(q.answer.includes(o.id) ? "correct" : chosen ? "wrong" : "plain");
-        list.appendChild(b);
-      });
-      box.appendChild(list);
-    } else if (q.type === "order") {
-      const seq = el("ol", "sequence");
-      resp.forEach((id, k) => {
-        const o = q.options.find((x) => x.id === id);
-        const li = mdEl("li", review ? (q.answer[k] === id ? "correct" : "wrong") : null, o.text);
-        if (!review) { li.title = "Click to remove"; li.addEventListener("click", () => { resp.splice(k, 1); redraw(); }); }
-        seq.appendChild(li);
-      });
-      if (!resp.length) seq.appendChild(el("li", "placeholder", "Your sequence appears here."));
-      const list = el("div", "options");
-      q.options.filter((o) => !resp.includes(o.id)).forEach((o) => {
-        list.appendChild(optionButton(o.text, false, () => { if (resp.length < q.answer.length) { resp.push(o.id); redraw(); } },
-          review || resp.length >= q.answer.length));
-      });
-      box.append(seq, list);
-      if (review) {
-        const right = el("ol", "sequence key");
-        q.answer.forEach((id) => right.appendChild(mdEl("li", "correct", q.options.find((x) => x.id === id).text)));
-        box.append(el("p", "muted small", "Correct order:"), right);
-      }
-    } else if (q.type === "yesno") {
-      q.statements.forEach((s, k) => {
-        const row = el("div", "statement");
-        row.appendChild(mdEl("div", null, showVi && s.text_vi ? s.text_vi : s.text));
-        const btns = el("div", "yn");
-        [["Yes", true], ["No", false]].forEach(([label, v]) => {
-          const b = optionButton(label, resp[k] === v, () => { resp[k] = v; redraw(); }, review);
-          if (review && resp[k] === v) b.classList.add(v === s.answer ? "correct" : "wrong");
-          if (review && v === s.answer && resp[k] !== v) b.classList.add("correct");
-          btns.appendChild(b);
-        });
-        row.appendChild(btns);
-        box.appendChild(row);
-      });
-    } else if (q.type === "dropdown") {
-      q.blanks.forEach((b, k) => {
-        const row = el("label", "blank");
-        row.appendChild(el("span", "code-label", b.label));
-        const s = document.createElement("select");
-        s.disabled = review;
-        const ph = document.createElement("option"); ph.value = ""; ph.textContent = "Select..."; s.appendChild(ph);
-        b.options.forEach((t, j) => { const o = document.createElement("option"); o.value = j; o.textContent = t; s.appendChild(o); });
-        s.value = resp[k] === null ? "" : String(resp[k]);
-        s.addEventListener("change", () => { resp[k] = s.value === "" ? null : Number(s.value); });
-        row.appendChild(s);
-        if (review) row.appendChild(el("span", resp[k] === b.answer ? "correct" : "wrong",
-          resp[k] === b.answer ? "Correct" : "Answer: " + b.options[b.answer]));
-        box.appendChild(row);
-      });
-    }
-  }
-
-  function isComplete(q, r) {
-    if (q.type === "single") return r.length === 1;
-    if (q.type === "multi") return r.length > 0;
-    if (q.type === "order") return r.length === q.answer.length;
-    return r.every((x) => x !== null);
-  }
-  function isCorrect(q, r) {
-    if (q.type === "single" || q.type === "order") return r.join() === q.answer.join();
-    if (q.type === "multi") return r.slice().sort().join() === q.answer.slice().sort().join();
-    if (q.type === "yesno") return q.statements.every((s, k) => r[k] === s.answer);
-    return q.blanks.every((b, k) => r[k] === b.answer);
-  }
-
-  function submitAnswer(q, card, actions) {
-    const r = session.response;
-    if (!isComplete(q, r)) { flash(actions, "Please complete your answer first."); return; }
-    const correct = isCorrect(q, r);
-    const ms = Math.round(performance.now() - session.shown);
-    session.answers.push({ q, response: r.slice(), correct, ms });
-    const area = DOMAINS[q.domain].area;
-    track("quiz_answered", { skill_area: area, question_type: q.type, module: q.module, quiz_mode: session.opts.mode,
-      is_correct: correct ? 1 : 0, time_to_answer_ms: ms, question_id: q.id });
-    saveAttempt({ session_id: session.id, question_id: q.id, skill_area: area, module: q.module, question_type: q.type,
-      mode: session.opts.mode, is_correct: correct, time_to_answer_ms: ms });
-    history.last[q.id] = correct;
-    const last = session.i === session.questions.length - 1;
-    if (session.opts.mode === "exam") { if (last) finishSession(false); else { session.i += 1; renderQuestion(); } return; }
-
-    // Practice: show the result and the explanation, then Next.
-    renderAnswerInputs(q, card.querySelector(".answer-area"), true, r);
-    card.appendChild(explanation(q, correct));
-    actions.innerHTML = "";
-    actions.append(accountButton(last ? "See results" : "Next question", () => {
-      if (last) finishSession(false); else { session.i += 1; renderQuestion(); }
-    }), accountButton("End quiz", () => finishSession(false), "secondary"));
-  }
-
-  function flash(box, text) {
-    const old = box.querySelector(".error"); if (old) old.remove();
-    box.appendChild(el("span", "error", text));
-  }
-
-  function explanation(q, correct) {
-    const box = el("div", "explain " + (correct ? "ok" : "ko"));
-    box.appendChild(el("strong", null, correct ? "Correct" : "Not quite"));
-    const ex = el("div"); ex.innerHTML = md(q.explain_vi); box.appendChild(ex);
-    if (q.tip_vi) { const tip = el("div", "tip"); tip.innerHTML = "<strong>Mẹo thi:</strong> " + md(q.tip_vi); box.appendChild(tip); }
-    if (q.ref && q.ref.url) {
-      const a = document.createElement("a");
-      a.href = q.ref.url; a.target = "_blank"; a.rel = "noopener";
-      a.textContent = "Microsoft Learn: " + q.ref.title;
-      a.addEventListener("click", () => {
-        const u = new URL(q.ref.url);
-        track("doc_link_clicked", { link_domain: u.hostname, link_path: u.pathname.slice(0, 100), provider: "quiz" });
-      });
-      box.appendChild(a);
-    }
-    return box;
-  }
-
-  async function toggleFlag(q) {
-    const on = !history.flags.has(q.id);
-    if (on) history.flags.add(q.id); else history.flags.delete(q.id);
-    track("question_flagged", { question_id: q.id, skill_area: DOMAINS[q.domain].area, flagged: on ? 1 : 0 });
-    if (session && !session.finished) {
-      const btn = [...quizEl.querySelectorAll(".q-tools button")].pop();
-      if (btn) { btn.textContent = on ? "Flagged" : "Flag"; btn.className = on ? "flagged" : "secondary"; }
-    }
-    if (!sb) return;
-    try {
-      await ensureUser();
-      const res = on ? await sb.from("flags").insert({ question_id: q.id })
-        : await sb.from("flags").delete().eq("question_id", q.id);
-      if (res.error && res.error.code !== "23505") throw res.error;  // 23505: already flagged
-    } catch (e) {
-      track("error_shown", { error_type: "save_failed", provider: "supabase" });
-    }
-  }
-
-  // ---------------------------------------------------------------- results
-  function finishSession(timedOut) {
-    if (!session || session.finished) return;
-    session.finished = true;
-    const s = session;
-    const total = s.questions.length;
-    const score = s.answers.filter((a) => a.correct).length;
-    const pct = Math.round((score / total) * 100);
-    const passed = pct >= PASS_PCT;
-    const area = s.opts.domain === "all" ? "mixed" : DOMAINS[s.opts.domain].area;
-    track("quiz_completed", { skill_area: area, quiz_length: total, score, duration_ms: Math.round(performance.now() - s.started),
-      quiz_mode: s.opts.mode, passed: passed ? 1 : 0 });
-
-    quizEl.innerHTML = "";
-    const head = el("div", "result-head");
-    head.append(el("div", "score " + (passed ? "ok" : "ko"), pct + "%"),
-      el("div", null, score + " of " + total + " correct" + (s.answers.length < total ? " (" + (total - s.answers.length) + " not answered)" : "") +
-        (s.opts.mode === "exam" ? (passed ? " - passed" : " - below the " + PASS_PCT + "% pass mark") : "") +
-        (timedOut ? ". Time ran out." : ".")));
-    quizEl.appendChild(head);
-
-    const byDomain = {};
-    s.answers.forEach((a) => { const d = byDomain[a.q.domain] = byDomain[a.q.domain] || [0, 0]; d[1] += 1; if (a.correct) d[0] += 1; });
-    const table = el("div", "skills");
-    Object.entries(byDomain).forEach(([d, [ok, n]]) => {
-      const row = el("div", "skill");
-      const h = el("div", "skill-head"); h.append(el("strong", null, DOMAINS[d].label), el("span", "muted", ok + " / " + n));
-      const bar = el("div", "bar"); const f = el("div", "fill"); f.style.width = Math.round((ok / n) * 100) + "%"; bar.appendChild(f);
-      row.append(h, bar); table.appendChild(row);
-    });
-    quizEl.appendChild(table);
-
-    const review = el("div", "review");
-    review.appendChild(el("h2", null, "Review"));
-    s.answers.forEach((a, k) => {
-      const det = document.createElement("details");
-      det.append(el("summary", a.correct ? "correct" : "wrong", (a.correct ? "Correct" : "Wrong") + " - Q" + (k + 1) + " " + a.q.id + ": " +
-        a.q.stem.split("\n")[0].slice(0, 110)));
-      det.addEventListener("toggle", () => {
-        if (!det.open || det.dataset.drawn) return;
-        det.dataset.drawn = "1";
-        const box = el("div", "answer-area");
-        renderAnswerInputs(a.q, box, true, a.response);
-        det.append(box, explanation(a.q, a.correct));
-      }, { once: false });
-      review.appendChild(det);
-    });
-    quizEl.appendChild(review);
-
-    const wrong = s.answers.filter((a) => !a.correct).map((a) => a.q);
-    const actions = el("div", "q-actions");
-    if (wrong.length) actions.appendChild(accountButton("Retry the " + wrong.length + " wrong", () =>
-      beginSession(shuffle(wrong.slice()), Object.assign({}, s.opts, { pool: "retry" }))));
-    actions.appendChild(accountButton("New quiz", () => { session = null; startQuiz(); }, wrong.length ? "secondary" : null));
-    quizEl.appendChild(actions);
-  }
-
-  // ------------------------------------------------------------------ progress (reads the v_progress_by_skill view)
-  const AREA_LABELS = [
-    ["prepare_data", "Prepare the data", "25-30%"],
-    ["model_data", "Model the data", "25-30%"],
-    ["visualize_analyze", "Visualize and analyze the data", "25-30%"],
-    ["manage_secure", "Manage and secure Power BI", "15-20%"],
-  ];
-  const progressEl = document.getElementById("progress");
-
-  function el(tag, cls, text) {
-    const e = document.createElement(tag);
-    if (cls) e.className = cls;
-    if (text !== undefined) e.textContent = text;
-    return e;
-  }
-
-  async function loadProgress() {
-    if (!sb) { progressEl.textContent = "Progress tracking is not configured."; return; }
-    await authReady;
-    if (!user) {
-      progressEl.innerHTML = "";
-      progressEl.append(el("p", null, "No progress yet. Answer a few quiz questions and they appear here."),
-        accountButton("Start the quiz", () => { location.hash = "#/quiz"; }));
-      return;
-    }
-    progressEl.textContent = "Loading...";
-    const { data, error } = await sb.from("v_progress_by_skill").select("*");
-    if (error) {
-      track("error_shown", { error_type: "progress_load", provider: "supabase" });
-      progressEl.textContent = "Could not load your progress. Please try again.";
-      return;
-    }
-    const byArea = Object.fromEntries((data || []).map((r) => [r.skill_area, r]));
-    progressEl.innerHTML = "";
-    const list = el("div", "skills");
-    AREA_LABELS.forEach(([key, label, weight]) => {
-      const r = byArea[key];
-      const row = el("div", "skill");
-      const head = el("div", "skill-head");
-      head.append(el("strong", null, label), el("span", "muted", "exam weight " + weight));
-      const bar = el("div", "bar");
-      const fill = el("div", "fill");
-      fill.style.width = (r ? r.accuracy_pct : 0) + "%";
-      bar.appendChild(fill);
-      const facts = r
-        ? r.accuracy_pct + "% correct over " + r.attempts + " answers (" + r.questions_seen + " questions)" +
-          (r.accuracy_7d_pct !== null ? ", last 7 days " + r.accuracy_7d_pct + "%" : "")
-        : "Not practised yet";
-      row.append(head, bar, el("div", "muted small", facts));
-      list.appendChild(row);
-    });
-    progressEl.appendChild(list);
-    if (user.is_anonymous) {
-      progressEl.appendChild(el("p", "muted small",
-        "This progress is saved to a trial account on this browser. Sign in with Google (at the top) to keep it on any device."));
-    }
-    progressEl.appendChild(accountButton("Delete my progress", deleteProgress, "secondary danger"));
-  }
-
-  async function deleteProgress() {
-    if (!confirm("Delete all your quiz answers, flagged questions and coach history? This cannot be undone.")) return;
-    const results = await Promise.all(["quiz_attempts", "flags", "chat_messages"].map((t) =>
-      sb.from(t).delete().eq("user_id", user.id)));
-    const failed = results.find((r) => r.error);
-    if (failed) { progressEl.prepend(el("p", "error", "Some data could not be deleted. Please try again.")); return; }
-    track("progress_deleted", {});
-    loadProgress();
-  }
 
   route();
 })();
