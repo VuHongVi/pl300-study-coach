@@ -206,6 +206,24 @@ fieldset.modules { border: 0; padding: 0; margin: 0; min-width: 0; }
 .score-live { font-size: 0.85rem; color: var(--muted); font-variant-numeric: tabular-nums; }
 .progressbar { height: 6px; background: var(--surface-2); border-radius: 99px; overflow: hidden; margin-bottom: 18px; }
 .progressbar > i { display: block; height: 100%; background: var(--accent); transition: width .3s ease; }
+.progressbar:has(+ .qmap) { margin-bottom: 10px; }
+.qmap { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 16px; }
+.qmap .dot { width: 28px; height: 28px; padding: 0; border-radius: 7px; font-size: 0.72rem; font-weight: 600;
+  font-variant-numeric: tabular-nums; background: var(--surface-2); color: var(--muted); border: 1px solid var(--line); }
+.qmap .dot:disabled { cursor: default; opacity: 1; }
+.qmap .dot.ok { background: var(--good-soft); color: var(--good); border-color: var(--good); }
+.qmap .dot.ko { background: var(--bad-soft); color: var(--bad); border-color: var(--bad); }
+.qmap .dot.fixed { background: var(--warn-soft); color: var(--warn); border-color: var(--warn); }
+.qmap .dot.done { background: var(--accent-soft); color: var(--accent); border-color: var(--accent-soft); }
+.qmap .dot.current { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent); color: var(--text); }
+.qmap .dot:not(:disabled):hover { filter: brightness(1.08); transform: translateY(-1px); }
+.review-dialog { width: min(760px, calc(100% - 32px)); max-height: calc(100vh - 48px); overflow-y: auto; }
+.review-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+.review-head h2 { margin: 0; }
+.review-head .spacer { flex: 1; }
+.review-dialog .stem { margin-bottom: 10px; }
+.retry-note { flex: none; font-size: 0.75rem; padding: 2px 8px; border-radius: 99px; margin-left: auto; }
+.retry-note.ok { background: var(--warn-soft); color: var(--warn); } .retry-note.ko { background: var(--bad-soft); color: var(--bad); }
 button.flagged { background: var(--warn-soft); color: var(--warn); border-color: var(--warn); }
 .qcard { padding: 24px; }
 @media (max-width: 560px) { .qcard { padding: 16px; } }

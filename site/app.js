@@ -684,6 +684,7 @@
     session.shown = performance.now();
     session.response = initialResponse(q);
     session.checked = false;
+    session.retrying = false;
     const wrap = el("div", "runner");
 
     const head = el("div", "run-head");
@@ -707,6 +708,8 @@
     const prog = el("div", "progressbar"); const pi = el("i");
     pi.style.width = pct(session.i, session.questions.length) + "%"; prog.appendChild(pi);
     prog.setAttribute("role", "progressbar"); prog.setAttribute("aria-valuenow", String(session.i)); prog.setAttribute("aria-valuemax", String(session.questions.length));
+    const map = el("div", "qmap"); map.id = "q-map";
+    map.setAttribute("aria-label", "Bản đồ câu hỏi");
 
     const card = el("div", "card qcard");
     card.id = "qcard";
@@ -719,8 +722,9 @@
 
     const actions = el("div", "actionbar");
     actions.id = "q-actions";
-    wrap.append(head, prog, card, actions);
+    wrap.append(head, prog, map, card, actions);
     quizEl.replaceChildren(wrap);
+    drawMap();
     rerenderStem(q);
     renderAnswerInputs(q, body, false);
     drawActions(q);
@@ -746,13 +750,83 @@
     if (q.type === "yesno" && !session.checked) { const a = document.querySelector(".answer-area"); if (a) renderAnswerInputs(q, a, false); }
   }
 
+  // One square per question. Practice: green/red once checked, click to review it. Exam: answered or not, no verdict.
+  function drawMap() {
+    const map = document.getElementById("q-map");
+    if (!map) return;
+    map.innerHTML = "";
+    const practice = session.opts.mode === "practice";
+    session.questions.forEach((q, k) => {
+      const a = session.answers.find((x) => x.q === q);
+      const b = el("button", "dot", String(k + 1));
+      b.type = "button";
+      let state = "chưa làm";
+      if (a && practice) {
+        const fixed = a.retry && a.retry.correct;
+        b.classList.add(a.correct ? "ok" : fixed ? "fixed" : "ko");
+        state = a.correct ? "đúng" : fixed ? "sai, làm lại đúng" : "sai";
+      } else if (a) { b.classList.add("done"); state = "đã trả lời"; }
+      if (k === session.i) b.classList.add("current");
+      b.title = "Câu " + (k + 1) + ": " + state + (a && practice && k !== session.i ? " · bấm để xem lại" : "");
+      b.setAttribute("aria-label", b.title);
+      if (a && practice && k !== session.i) b.addEventListener("click", () => openReview(a, k));
+      else b.disabled = true;
+      map.appendChild(b);
+    });
+  }
+
+  // Read-only look back at an answered practice question, without leaving the current one.
+  function openReview(a, k) {
+    let dlg = document.getElementById("review-dialog");
+    if (!dlg) {
+      dlg = el("dialog", "dialog review-dialog"); dlg.id = "review-dialog";
+      dlg.addEventListener("click", (e) => { if (e.target === dlg) dlg.close(); });
+      document.body.appendChild(dlg);
+    }
+    dlg.innerHTML = "";
+    const head = el("div", "review-head");
+    head.append(el("h2", null, "Câu " + (k + 1)), el("span", "badge d-" + a.q.domain, DOMAINS[a.q.domain].vi),
+      el("span", "muted small", a.q.module), el("span", "spacer"), btn("Đóng", () => dlg.close(), "secondary small"));
+    const stem = el("div", "stem"); stem.innerHTML = md(showVi && a.q.stem_vi ? a.q.stem_vi : a.q.stem);
+    const box = el("div", "answer-area");
+    const shown = a.retry || a;
+    renderAnswerInputs(a.q, box, true, shown.response);
+    dlg.append(head, stem);
+    if (a.q.code) dlg.appendChild(el("pre", "code", a.q.code));
+    if (a.retry) dlg.appendChild(el("p", "hint", "Lần đầu: " + (a.correct ? "đúng" : "sai") + ". Bên dưới là lần làm lại gần nhất."));
+    dlg.append(box, explanation(a.q, shown.correct));
+    dlg.showModal();
+    dlg.scrollTop = 0;
+  }
+
+  // Practice only: answer the same question again. The first try stays the score (and the saved attempt).
+  function retryQuestion(q) {
+    session.response = initialResponse(q);
+    session.checked = false;
+    session.retrying = true;
+    session.shown = performance.now();
+    const card = document.getElementById("qcard");
+    const ex = card.querySelector(".explain"); if (ex) ex.remove();
+    renderAnswerInputs(q, card.querySelector(".answer-area"), false);
+    drawActions(q);
+    card.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
   function drawActions(q) {
     const a = document.getElementById("q-actions");
     a.innerHTML = "";
     const last = session.i === session.questions.length - 1;
-    let primary;
-    if (session.opts.mode === "practice" && !session.checked) primary = btn("Kiểm tra", () => submitAnswer(q));
-    else if (session.opts.mode === "practice") primary = btn(last ? "Xem kết quả" : "Câu tiếp theo", nextQuestion);
+    const practice = session.opts.mode === "practice";
+    let primary, retry = null;
+    if (practice && !session.checked) primary = btn(session.retrying ? "Kiểm tra lại" : "Kiểm tra", () => submitAnswer(q));
+    else if (practice) {
+      primary = btn(last ? "Xem kết quả" : "Câu tiếp theo", nextQuestion);
+      const ans = session.answers.find((x) => x.q === q);
+      if (ans && !(ans.retry ? ans.retry.correct : ans.correct)) {
+        retry = btn("Làm lại câu này", () => retryQuestion(q), "secondary");
+        retry.id = "q-retry"; retry.title = "Trả lời lại câu này (phím R). Điểm vẫn tính lần đầu.";
+      }
+    }
     else primary = btn(last ? "Nộp bài" : "Câu tiếp theo", () => submitAnswer(q));
     primary.id = "q-primary";
     const end = btn(session.opts.mode === "exam" ? "Nộp bài sớm" : "Kết thúc", () => {
@@ -761,8 +835,11 @@
     }, "secondary");
     const keys = el("span", "shortcuts");
     keys.innerHTML = "<span><kbd>1</kbd>–<kbd>5</kbd> chọn</span><span><kbd>Enter</kbd> " +
-      (session.opts.mode === "practice" ? "kiểm tra / tiếp" : "tiếp") + "</span><span><kbd>F</kbd> đánh dấu</span><span><kbd>V</kbd> tiếng Việt</span>";
-    a.append(primary, end, el("span", "spacer"), keys);
+      (practice ? "kiểm tra / tiếp" : "tiếp") + "</span>" + (retry ? "<span><kbd>R</kbd> làm lại</span>" : "") +
+      "<span><kbd>F</kbd> đánh dấu</span><span><kbd>V</kbd> tiếng Việt</span>";
+    a.append(primary);
+    if (retry) a.append(retry);
+    a.append(end, el("span", "spacer"), keys);
   }
 
   function nextQuestion() {
@@ -884,6 +961,19 @@
     }
     const correct = isCorrect(q, r);
     const ms = Math.round(performance.now() - session.shown);
+    if (session.retrying) {  // not saved or tracked: the learner has already seen the answer
+      session.retrying = false;
+      session.answers.find((x) => x.q === q).retry = { response: r.slice(), correct };
+      session.checked = true;
+      const card = document.getElementById("qcard");
+      renderAnswerInputs(q, card.querySelector(".answer-area"), true, r);
+      const ex = explanation(q, correct);
+      ex.querySelector(".verdict").textContent = correct ? "✓ Làm lại: chính xác!" : "✗ Làm lại: vẫn chưa đúng";
+      card.appendChild(ex);
+      drawActions(q); drawMap();
+      ex.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      return;
+    }
     session.answers.push({ q, response: r.slice(), correct, ms });
     const area = DOMAINS[q.domain].area;
     track("quiz_answered", { skill_area: area, question_type: q.type, module: q.module, quiz_mode: session.opts.mode,
@@ -900,7 +990,7 @@
     renderAnswerInputs(q, card.querySelector(".answer-area"), true, r);
     const ex = explanation(q, correct);
     card.appendChild(ex);
-    drawActions(q);
+    drawActions(q); drawMap();
     ex.scrollIntoView({ behavior: "smooth", block: "nearest" });
   }
 
@@ -947,6 +1037,8 @@
   document.addEventListener("keydown", (e) => {
     if (currentView() !== "quiz" || !session || session.finished || e.ctrlKey || e.metaKey || e.altKey) return;
     if (document.getElementById("report-dialog").open) return;
+    const rv = document.getElementById("review-dialog");
+    if (rv && rv.open) return;
     const tag = (e.target.tagName || "").toLowerCase();
     if (tag === "select" || tag === "textarea" || tag === "input") return;
     const k = e.key.toLowerCase();
@@ -957,6 +1049,7 @@
     }
     if (k === "f") { const b = document.getElementById("btn-flag"); if (b) b.click(); return; }
     if (k === "v") { const b = document.getElementById("btn-vi"); if (b) b.click(); return; }
+    if (k === "r") { const b = document.getElementById("q-retry"); if (b) b.click(); return; }
     const n = /^[1-9]$/.test(k) ? Number(k) : null;
     if (n && !session.checked) {
       const opts = [...document.querySelectorAll(".answer-area .options .opt:not(:disabled)")];
@@ -1023,6 +1116,7 @@
       const sum = el("summary");
       sum.append(el("span", "mark " + (a.correct ? "ok" : "ko"), a.correct ? "✓" : "✗"),
         el("span", "t", (k + 1) + ". " + a.q.stem.split("\n")[0]));
+      if (a.retry) sum.appendChild(el("span", "retry-note " + (a.retry.correct ? "ok" : "ko"), a.retry.correct ? "làm lại đúng" : "làm lại vẫn sai"));
       det.appendChild(sum);
       det.addEventListener("toggle", () => {
         if (!det.open || det.dataset.drawn) return;
