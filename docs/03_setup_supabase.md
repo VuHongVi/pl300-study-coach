@@ -31,8 +31,7 @@ Table Editor should then show `quiz_attempts`, `flags`, `chat_messages`, each ma
 - Redirect URLs `https://vuhongvi.github.io/pl300-study-coach/**`, `http://localhost:8765/**`
 
 ## 4. Keep the free project awake
-Free projects pause after 7 days without activity. A scheduled GitHub Actions workflow (added with the
-front-end integration) sends a small query every 3 days. A paused project can be restored from the dashboard
+Free projects pause after 7 days without activity. The scheduled workflow [`supabase-keepalive.yml`](../.github/workflows/supabase-keepalive.yml) sends one small query every 3 days. A paused project can be restored from the dashboard
 without data loss.
 
 ## 5. AI backend (week 2)
