@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Privacy - PL-300 Study Coach</title>
-  <link rel="stylesheet" href="style.css?v=0.5.0">
+  <link rel="stylesheet" href="style.css?v=0.6.0">
 </head>
 <body>
   <header class="top"><div class="top-inner">
@@ -14,7 +14,7 @@
   </div></header>
   <main class="prose">
     <h1>Privacy</h1>
-    <p class="muted">Last updated 28 November 2026</p>
+    <p class="muted">Last updated 30 November 2026</p>
 
     <h2>Who runs this site</h2>
     <p>PL-300 Study Coach is a personal, non-commercial portfolio project by Vu Hong Vi.
@@ -25,11 +25,18 @@
       <li><strong>Account.</strong> The app is used with a Google account. Signing in gives the app your Google account ID,
         name, email address and profile picture (scopes <code>openid</code>, <code>email</code>, <code>profile</code>),
         used only to identify you and keep your progress across devices.</li>
-      <li><strong>Study data.</strong> Your quiz answers (right or wrong, time taken), flagged questions and the questions you ask
-        the AI coach with its answers, stored in a Supabase database (Singapore). Each user can read only their own rows.</li>
+      <li><strong>Study data.</strong> Your quiz answers (right or wrong, time taken), flagged questions, question error reports
+        and the questions you ask the AI coach with its answers, stored in a Supabase database (Singapore).
+        Other learners can never see your data.</li>
       <li><strong>Analytics, only if you allow it.</strong> Google Analytics 4 receives usage events (page views, ratings,
         quiz scores, answer latency). It never receives the text of your questions or answers, your name or your email.</li>
     </ul>
+
+    <h2>Who can see your data</h2>
+    <p>The site owner has an administrator account. To support learners and improve the questions, the administrator can see:
+      your name, email address, profile picture, sign-up and last sign-in dates; your study statistics (answers, accuracy,
+      days active); and the error reports you send. The administrator page shows totals across all learners first; individual
+      details are used only to help you or to fix questions. This access is enforced by the database, not just hidden in the page.</p>
 
     <h2>AI providers</h2>
     <p>The text of a question you ask the coach is sent to an AI model provider (Google Gemini, or a fallback provider)
@@ -41,7 +48,8 @@
     <h2>Your choices</h2>
     <ul>
       <li>Change your analytics choice at any time from the About page.</li>
-      <li>Ask for your account and all its data to be deleted through the project's GitHub issues;
+      <li>Delete all your study data yourself from the Progress page (<em>Xóa toàn bộ tiến độ</em>).</li>
+      <li>Ask for your account itself to be deleted through the project's GitHub issues;
         deleting the account removes every row linked to it.</li>
     </ul>
   </main>

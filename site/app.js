@@ -252,9 +252,9 @@
       studyData = null; studyPromise = null;
       if (!signedIn()) session = null;
       // Supabase advises against awaiting its own calls inside this callback.
-      setTimeout(() => route(true), 0);
+      setTimeout(() => { refreshAdmin(); route(true); }, 0);
     });
-    authReady.then(() => { renderAccount(); });
+    authReady.then(() => { renderAccount(); refreshAdmin(); });
   }
 
   // ================================================================== study data (question bank + history)
@@ -366,8 +366,8 @@
   }
 
   // ================================================================== router (hash-based single-page app)
-  const TITLES = { home: "Home", quiz: "Quiz", progress: "Progress", ask: "Ask", about: "About" };  // analytics names
-  const VI_TITLES = { home: "Tổng quan", quiz: "Luyện đề", progress: "Tiến độ", ask: "Hỏi AI", about: "Giới thiệu" };
+  const TITLES = { home: "Home", quiz: "Quiz", progress: "Progress", ask: "Ask", about: "About", admin: "Admin" };  // analytics names
+  const VI_TITLES = { home: "Tổng quan", quiz: "Luyện đề", progress: "Tiến độ", ask: "Hỏi AI", about: "Giới thiệu", admin: "Quản trị" };
   function currentView() {
     const view = (location.hash.replace(/^#\//, "") || "home").split("?")[0];
     return TITLES[view] ? view : "home";
@@ -390,6 +390,7 @@
     if (name === "home") renderHome();
     if (name === "quiz") startQuiz();
     if (name === "progress") renderProgress();
+    if (name === "admin") renderAdmin();
   }
   window.addEventListener("hashchange", () => route());
 
@@ -695,11 +696,13 @@
     }
     if (session.deadline) { const t = el("span", "timer"); t.id = "q-timer"; t.setAttribute("aria-label", "Thời gian còn lại"); tools.appendChild(t); }
     const vi = btn(showVi ? "EN" : "VI", () => { showVi = !showVi; rerenderStem(q); vi.textContent = showVi ? "EN" : "VI"; }, "secondary small");
-    vi.title = "Dịch đề sang tiếng Việt (phím V)";
+    vi.title = "Dịch đề sang tiếng Việt (phím V)"; vi.id = "btn-vi";
     const flagged = study().flags.has(q.id);
     const fl = btn(flagged ? "Đã đánh dấu" : "Đánh dấu", () => toggleFlag(q, fl), flagged ? "flagged small" : "secondary small");
-    fl.title = "Lưu câu này để xem lại (phím F)";
-    tools.append(vi, fl);
+    fl.title = "Lưu câu này để xem lại (phím F)"; fl.id = "btn-flag";
+    const rp = btn("Báo lỗi", () => openReport(q), "ghost small");
+    rp.title = "Báo cho admin nếu câu hỏi hoặc đáp án có vấn đề";
+    tools.append(vi, fl, rp);
     head.appendChild(tools);
     const prog = el("div", "progressbar"); const pi = el("i");
     pi.style.width = pct(session.i, session.questions.length) + "%"; prog.appendChild(pi);
@@ -943,6 +946,7 @@
   // Keyboard: 1-9 choose, Enter check/next, F flag, V Vietnamese.
   document.addEventListener("keydown", (e) => {
     if (currentView() !== "quiz" || !session || session.finished || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (document.getElementById("report-dialog").open) return;
     const tag = (e.target.tagName || "").toLowerCase();
     if (tag === "select" || tag === "textarea" || tag === "input") return;
     const k = e.key.toLowerCase();
@@ -951,8 +955,8 @@
       if (p && e.target !== p) { e.preventDefault(); p.click(); }
       return;
     }
-    if (k === "f") { const b = [...document.querySelectorAll(".run-head .tools button")].pop(); if (b) b.click(); return; }
-    if (k === "v") { const b = document.querySelector(".run-head .tools button"); if (b) b.click(); return; }
+    if (k === "f") { const b = document.getElementById("btn-flag"); if (b) b.click(); return; }
+    if (k === "v") { const b = document.getElementById("btn-vi"); if (b) b.click(); return; }
     const n = /^[1-9]$/.test(k) ? Number(k) : null;
     if (n && !session.checked) {
       const opts = [...document.querySelectorAll(".answer-area .options .opt:not(:disabled)")];
@@ -1139,6 +1143,343 @@
     studyData = null;
     toast("Đã xóa tiến độ.");
     renderProgress();
+  }
+
+  // ================================================================== report a question
+  const REASONS = {
+    wrong_answer: "Đáp án có vẻ sai", unclear: "Đề khó hiểu / thiếu thông tin", typo: "Lỗi chính tả, hiển thị",
+    outdated: "Nội dung đã cũ", other: "Khác",
+  };
+  const reportDialog = document.getElementById("report-dialog");
+  const reportForm = document.getElementById("report-form");
+  let reportFor = null;
+
+  function openReport(q) {
+    reportFor = q;
+    reportForm.reset();
+    document.getElementById("report-qid").textContent = q.id;
+    if (typeof reportDialog.showModal === "function") reportDialog.showModal(); else reportDialog.setAttribute("open", "");
+  }
+  document.getElementById("report-cancel").addEventListener("click", () => reportDialog.close());
+  reportForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const reason = (reportForm.querySelector("input[name=reason]:checked") || {}).value;
+    if (!reason || !reportFor) return;
+    const note = document.getElementById("report-note").value.trim();
+    const send = document.getElementById("report-send");
+    send.disabled = true;
+    try {
+      await ensureUser();
+      const { error } = await sb.from("question_reports").insert({ question_id: reportFor.id, reason, note: note || null });
+      if (error) throw error;
+      track("question_reported", { question_id: reportFor.id, skill_area: DOMAINS[reportFor.domain].area, error_type: reason });
+      reportDialog.close();
+      toast("Đã gửi báo lỗi câu " + reportFor.id + ". Cảm ơn bạn!");
+    } catch (err) {
+      track("error_shown", { error_type: "save_failed", provider: "supabase" });
+      toast("Chưa gửi được báo lỗi. Hãy thử lại.");
+    } finally {
+      send.disabled = false;
+    }
+  });
+
+  // ================================================================== admin
+  // Visible only when the database says this account is an admin (public.is_admin()); every admin query is
+  // also checked by the database, so hiding the page is a convenience, not the security.
+  let isAdmin = false;
+  const navAdmin = document.getElementById("nav-admin");
+  const adminEl = document.getElementById("admin");
+  let adminTab = "overview";
+  const adminState = { userQuery: "", userSort: "active", minAttempts: 3, reportStatus: "open" };
+
+  async function refreshAdmin() {
+    let ok = false;
+    if (sb && signedIn()) {
+      const { data, error } = await sb.rpc("is_admin");
+      ok = !error && data === true;
+    }
+    isAdmin = ok;
+    navAdmin.hidden = !ok;
+    if (!ok && currentView() === "admin") go("home");
+  }
+
+  function fmtDate(d) { return d ? new Date(d).toLocaleDateString("vi-VN", { day: "2-digit", month: "2-digit", year: "numeric" }) : "–"; }
+  function ago(d) {
+    if (!d) return "chưa hoạt động";
+    const m = Math.round((Date.now() - new Date(d)) / 60000);
+    if (m < 2) return "vừa xong";
+    if (m < 60) return m + " phút trước";
+    if (m < 1440) return Math.round(m / 60) + " giờ trước";
+    return Math.round(m / 1440) + " ngày trước";
+  }
+  function correctResponse(q) {
+    if (q.type === "yesno") return q.statements.map((s) => s.answer);
+    if (q.type === "dropdown") return q.blanks.map((b) => b.answer);
+    return q.answer.slice();
+  }
+  // Full question with its correct answer and explanation, for reviewing a reported or suspicious question.
+  function questionDetail(q) {
+    const box = el("div", "q-detail");
+    if (q.case && bank.cases[q.case]) box.appendChild(el("p", "small muted", "Case study: " + bank.cases[q.case].title));
+    const stem = el("div", "stem"); stem.innerHTML = md(q.stem); box.appendChild(stem);
+    if (q.code) box.appendChild(el("pre", "code", q.code));
+    const ans = el("div", "answer-area"); renderAnswerInputs(q, ans, true, correctResponse(q)); box.appendChild(ans);
+    box.appendChild(explanation(q, true));
+    return box;
+  }
+
+  function adminError(e) {
+    track("error_shown", { error_type: "admin_load", provider: "supabase" });
+    adminEl.appendChild(el("p", "error", "Không tải được dữ liệu quản trị: " + (e && e.message ? e.message : "lỗi không rõ")));
+  }
+
+  async function renderAdmin() {
+    if (!isAdmin) { go("home"); return; }
+    adminEl.replaceChildren(el("p", "skeleton", "Đang tải dữ liệu quản trị..."));
+    try { await loadBank(); } catch (e) { adminEl.replaceChildren(); adminError(e); return; }
+    const head = el("div", "page-head");
+    head.append(el("h1", null, "Quản trị"), el("p", null, "Số liệu của mọi người học (không tính tài khoản dùng thử cũ). Chỉ tài khoản admin xem được trang này."));
+    const tabs = el("div", "tabs");
+    tabs.setAttribute("role", "tablist");
+    [["overview", "Tổng quan"], ["users", "Người dùng"], ["questions", "Câu hỏi"], ["reports", "Báo lỗi"]].forEach(([k, t]) => {
+      const b = btn(t, () => { adminTab = k; renderAdmin(); }, "tab");
+      b.setAttribute("role", "tab");
+      b.setAttribute("aria-selected", adminTab === k ? "true" : "false");
+      b.id = "tab-" + k;
+      tabs.appendChild(b);
+    });
+    const body = el("div", "admin-body");
+    adminEl.replaceChildren(head, tabs, body);
+    body.appendChild(el("p", "skeleton", "Đang tải..."));
+    try {
+      if (adminTab === "overview") await adminOverview(body);
+      if (adminTab === "users") await adminUsers(body);
+      if (adminTab === "questions") await adminQuestions(body);
+      if (adminTab === "reports") await adminReports(body);
+    } catch (e) { body.replaceChildren(); adminError(e); }
+    // badge with the open reports count on the Reports tab
+    const { data } = await sb.from("question_reports").select("id", { count: "exact", head: false }).eq("status", "open");
+    const n = (data || []).length;
+    if (n) document.getElementById("tab-reports").appendChild(el("span", "count-badge", String(n)));
+  }
+
+  function statCards(items) {
+    const stats = el("div", "stats");
+    items.forEach(([v, k, sub]) => {
+      const st = el("div", "stat");
+      st.append(el("div", "v", String(v)), el("div", "k", k));
+      if (sub) st.appendChild(el("div", "k small", sub));
+      stats.appendChild(st);
+    });
+    return stats;
+  }
+
+  async function adminOverview(body) {
+    const { data: o, error } = await sb.rpc("admin_overview");
+    if (error) throw error;
+    const frag = document.createDocumentFragment();
+    frag.appendChild(statCards([
+      [o.users_total, "người dùng", "+" + o.users_new_7d + " trong 7 ngày"],
+      [o.active_today, "hoạt động hôm nay"],
+      [o.active_7d + " / " + o.active_30d, "hoạt động 7 / 30 ngày"],
+      [o.answers_today, "câu trả lời hôm nay", o.answers_total + " tổng cộng"],
+      [o.accuracy_pct === null ? "–" : o.accuracy_pct + "%", "tỉ lệ đúng chung"],
+      [o.learners_with_answers ? pct(o.returning_users, o.learners_with_answers) + "%" : "–", "quay lại học ≥ 2 ngày",
+        o.returning_users + "/" + o.learners_with_answers + " người"],
+    ]));
+    const two = el("div", "grid cols-2 section");
+    const c1 = el("div", "card");
+    c1.appendChild(el("h2", null, "Câu trả lời mỗi ngày (30 ngày)"));
+    c1.appendChild(barChart(o.daily || [], "answers", (r) => fmtDate(r.day) + ": " + r.answers + " câu, " + r.users + " người"));
+    const c2 = el("div", "card");
+    c2.appendChild(el("h2", null, "Người học hoạt động / đăng ký mới"));
+    c2.appendChild(barChart(o.daily || [], "users", (r) => fmtDate(r.day) + ": " + r.users + " người hoạt động, " + r.signups + " đăng ký mới", "signups"));
+    two.append(c1, c2);
+    frag.appendChild(two);
+    const c3 = el("div", "card section");
+    c3.appendChild(el("h2", null, "Theo domain (mọi người học)"));
+    const rows = el("div", "domain-rows");
+    const byArea = Object.fromEntries((o.by_domain || []).map((r) => [r.skill_area, r]));
+    DOMAIN_KEYS.forEach((k) => {
+      const r = byArea[DOMAINS[k].area];
+      const row = el("div", "domain-row d-" + k);
+      const line = el("div", "top-line");
+      line.append(el("span", "badge d-" + k, DOMAINS[k].vi), el("span", "small muted", r ? r.accuracy_pct + "% đúng · " + r.answers + " câu trả lời" : "chưa có"));
+      row.append(line, meter(r ? r.accuracy_pct : 0));
+      rows.appendChild(row);
+    });
+    c3.appendChild(rows);
+    frag.appendChild(c3);
+    if (o.open_reports) {
+      const n = el("button", "next-item section");
+      n.type = "button";
+      const i = el("span", "ic"); i.appendChild(icon("flag"));
+      const t = el("span", "txt"); t.append(el("strong", null, o.open_reports + " báo lỗi câu hỏi đang chờ xử lý"), el("span", null, "Xem và đánh dấu đã sửa"));
+      n.append(i, t, el("span", "go", "›"));
+      n.addEventListener("click", () => { adminTab = "reports"; renderAdmin(); });
+      frag.appendChild(n);
+    }
+    body.replaceChildren(frag);
+  }
+
+  function barChart(rows, key, label, key2) {
+    const max = Math.max(1, ...rows.map((r) => Math.max(r[key] || 0, key2 ? r[key2] || 0 : 0)));
+    const chart = el("div", "activity tall");
+    chart.setAttribute("role", "img");
+    chart.setAttribute("aria-label", "Biểu đồ 30 ngày");
+    rows.forEach((r, i) => {
+      const col = el("div", "day");
+      const stack = el("div", "bars");
+      const b = el("i", r[key] ? null : "zero"); b.style.height = Math.max(3, (r[key] / max) * 120) + "px";
+      stack.appendChild(b);
+      if (key2) { const b2 = el("i", "alt" + (r[key2] ? "" : " zero")); b2.style.height = Math.max(3, (r[key2] / max) * 120) + "px"; stack.appendChild(b2); }
+      col.title = label(r);
+      col.append(stack, el("span", null, i % 5 === 4 || i === rows.length - 1 ? String(new Date(r.day).getDate()) : ""));
+      chart.appendChild(col);
+    });
+    if (key2) {
+      const wrap = el("div");
+      const legend = el("div", "legend small muted");
+      legend.innerHTML = '<span><i class="sw"></i>hoạt động</span><span><i class="sw alt"></i>đăng ký mới</span>';
+      wrap.append(chart, legend);
+      return wrap;
+    }
+    return chart;
+  }
+
+  async function adminUsers(body) {
+    const { data, error } = await sb.rpc("admin_users");
+    if (error) throw error;
+    const users = data || [];
+    const draw = () => {
+      const q = adminState.userQuery.toLowerCase();
+      let list = users.filter((u) => !q || (u.name || "").toLowerCase().includes(q) || (u.email || "").toLowerCase().includes(q));
+      const by = { active: (a, b) => new Date(b.last_active_at || 0) - new Date(a.last_active_at || 0),
+        answers: (a, b) => b.answers - a.answers, joined: (a, b) => new Date(b.joined_at) - new Date(a.joined_at) };
+      list = list.slice().sort(by[adminState.userSort]);
+      tbody.replaceChildren();
+      list.forEach((u) => {
+        const tr = el("tr");
+        const who = el("td");
+        const line = el("div", "user-cell");
+        const av = el("span", "avatar", (u.name || u.email || "?").trim().slice(0, 1).toUpperCase());
+        if (u.avatar_url && /^https:\/\//.test(u.avatar_url)) { const img = el("img"); img.src = u.avatar_url; img.alt = ""; img.referrerPolicy = "no-referrer"; img.addEventListener("error", () => img.remove()); av.appendChild(img); }
+        const nm = el("div"); nm.append(el("strong", null, (u.name || "(chưa có tên)") + (u.is_admin ? " · admin" : "")), el("div", "small muted", u.email || ""));
+        line.append(av, nm); who.appendChild(line);
+        const acc = el("td", "num");
+        if (u.answers) { acc.append(meter(u.accuracy_pct), " " + u.accuracy_pct + "%"); } else acc.textContent = "–";
+        tr.append(who, el("td", null, fmtDate(u.joined_at)), el("td", null, ago(u.last_active_at)),
+          el("td", "num", String(u.answers)), el("td", "num", u.questions_seen + "/" + bank.questions.length),
+          el("td", "num", String(u.active_days)), acc);
+        tbody.appendChild(tr);
+      });
+      count.textContent = list.length + " / " + users.length + " người dùng";
+    };
+    const bar = el("div", "toolbar");
+    const search = el("input"); search.type = "search"; search.placeholder = "Tìm theo tên hoặc email"; search.value = adminState.userQuery;
+    search.setAttribute("aria-label", "Tìm người dùng");
+    search.addEventListener("input", () => { adminState.userQuery = search.value; draw(); });
+    const sort = el("select"); sort.setAttribute("aria-label", "Sắp xếp");
+    [["active", "Hoạt động gần nhất"], ["answers", "Làm nhiều câu nhất"], ["joined", "Mới tham gia"]].forEach(([v, t]) => { const o = el("option", null, t); o.value = v; sort.appendChild(o); });
+    sort.value = adminState.userSort;
+    sort.addEventListener("change", () => { adminState.userSort = sort.value; draw(); });
+    const count = el("span", "small muted");
+    bar.append(search, sort, count);
+    const card = el("div", "card");
+    const tw = el("div", "table-wrap");
+    const table = el("table", "table");
+    table.innerHTML = '<thead><tr><th>Người dùng</th><th>Tham gia</th><th>Hoạt động</th><th class="num">Lượt trả lời</th><th class="num">Câu đã làm</th><th class="num">Số ngày học</th><th class="num">Đúng</th></tr></thead>';
+    const tbody = el("tbody"); table.appendChild(tbody); tw.appendChild(table); card.append(bar, tw);
+    body.replaceChildren(card);
+    draw();
+  }
+
+  async function adminQuestions(body) {
+    const { data, error } = await sb.rpc("admin_question_stats");
+    if (error) throw error;
+    const stats = Object.fromEntries((data || []).map((r) => [r.question_id, r]));
+    const draw = () => {
+      const rows = bank.questions.map((q) => Object.assign({ q }, stats[q.id] || { attempts: 0, learners: 0, accuracy_pct: null, flags: 0, open_reports: 0 }))
+        .filter((r) => r.open_reports > 0 || r.attempts >= adminState.minAttempts)
+        .sort((a, b) => (b.open_reports - a.open_reports) || ((a.accuracy_pct ?? 101) - (b.accuracy_pct ?? 101)) || (b.flags - a.flags));
+      list.replaceChildren();
+      rows.slice(0, 100).forEach((r) => {
+        const q = r.q;
+        const det = el("details", "q-row");
+        const sum = el("summary");
+        const left = el("div", "q-main");
+        left.append(el("span", "badge d-" + q.domain, q.id + " · " + q.module), el("span", "t", q.stem.split("\n")[0]));
+        const nums = el("div", "q-nums small");
+        const acc = r.accuracy_pct === null ? "–" : r.accuracy_pct + "%";
+        nums.append(el("span", r.accuracy_pct !== null && r.accuracy_pct < 30 ? "warn-text" : null, "đúng " + acc),
+          el("span", null, r.attempts + " lượt · " + r.learners + " người"),
+          el("span", null, "⚑ " + r.flags));
+        if (r.open_reports) nums.appendChild(el("span", "count-badge", r.open_reports + " báo lỗi"));
+        sum.append(left, nums);
+        det.appendChild(sum);
+        det.addEventListener("toggle", () => { if (det.open && !det.dataset.drawn) { det.dataset.drawn = "1"; det.appendChild(questionDetail(q)); } });
+        list.appendChild(det);
+      });
+      if (!rows.length) list.appendChild(el("p", "muted", "Chưa có câu nào đủ " + adminState.minAttempts + " lượt trả lời."));
+      info.textContent = rows.length + " câu, sắp xếp: có báo lỗi trước, rồi tỉ lệ đúng thấp nhất." + (rows.length > 100 ? " Hiện 100 câu đầu." : "");
+    };
+    const bar = el("div", "toolbar");
+    const chips = el("div", "chips");
+    chips.appendChild(el("span", "small muted", "Ít nhất"));
+    [1, 3, 5, 10].forEach((n) => chips.appendChild(chip(n + " lượt", null, adminState.minAttempts === n, () => { adminState.minAttempts = n; adminQuestions(body); })));
+    const info = el("span", "small muted");
+    bar.append(chips, info);
+    const list = el("div", "review-list");
+    const card = el("div", "card");
+    card.append(bar, list);
+    body.replaceChildren(card);
+    draw();
+  }
+
+  async function adminReports(body) {
+    const { data, error } = await sb.rpc("admin_reports");
+    if (error) throw error;
+    const all = data || [];
+    const bar = el("div", "toolbar");
+    const chips = el("div", "chips");
+    [["open", "Đang mở"], ["fixed", "Đã sửa"], ["dismissed", "Bỏ qua"], ["all", "Tất cả"]].forEach(([v, t]) => {
+      chips.appendChild(chip(t, v === "all" ? all.length : all.filter((r) => r.status === v).length, adminState.reportStatus === v,
+        () => { adminState.reportStatus = v; adminReports(body); }));
+    });
+    bar.appendChild(chips);
+    const list = el("div", "report-list");
+    const shown = all.filter((r) => adminState.reportStatus === "all" || r.status === adminState.reportStatus);
+    shown.forEach((r) => {
+      const q = bank.byId[r.question_id];
+      const card = el("div", "report-card status-" + r.status);
+      const top = el("div", "report-top");
+      top.append(el("span", q ? "badge d-" + q.domain : "badge", r.question_id + (q ? " · " + q.module : "")),
+        el("strong", null, REASONS[r.reason] || r.reason),
+        el("span", "small muted", fmtDate(r.created_at) + " · " + (r.reporter_name || r.reporter_email || "người dùng")),
+        el("span", "status-pill " + r.status, { open: "Đang mở", fixed: "Đã sửa", dismissed: "Bỏ qua" }[r.status]));
+      card.appendChild(top);
+      if (q) card.appendChild(el("p", "small", q.stem.split("\n")[0]));
+      if (r.note) card.appendChild(el("blockquote", "note", r.note));
+      const acts = el("div", "actionbar");
+      const detailBox = el("div");
+      if (q) acts.appendChild(btn("Xem câu hỏi", () => { if (detailBox.childNodes.length) detailBox.replaceChildren(); else detailBox.replaceChildren(questionDetail(q)); }, "secondary small"));
+      const setStatus = (status) => async () => {
+        const { error: e } = await sb.from("question_reports")
+          .update({ status, resolved_at: status === "open" ? null : new Date().toISOString() }).eq("id", r.id);
+        if (e) { toast("Chưa cập nhật được: " + e.message); return; }
+        track("report_resolved", { question_id: r.question_id, error_type: status });
+        toast(status === "fixed" ? "Đã đánh dấu đã sửa." : status === "dismissed" ? "Đã bỏ qua báo lỗi." : "Đã mở lại báo lỗi.");
+        renderAdmin();
+      };
+      if (r.status === "open") acts.append(btn("Đã sửa", setStatus("fixed"), "small"), btn("Bỏ qua", setStatus("dismissed"), "ghost small"));
+      else acts.appendChild(btn("Mở lại", setStatus("open"), "ghost small"));
+      card.append(acts, detailBox);
+      list.appendChild(card);
+    });
+    if (!shown.length) list.appendChild(el("p", "muted", adminState.reportStatus === "open" ? "Không có báo lỗi nào đang chờ. 🎉" : "Không có báo lỗi nào."));
+    const card = el("div", "card");
+    card.append(bar, list);
+    body.replaceChildren(card);
   }
 
   // ================================================================== ask the coach

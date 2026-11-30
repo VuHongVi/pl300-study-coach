@@ -1,6 +1,6 @@
 // Public settings. Container and API URLs are not secrets; secret keys never go in this file.
 window.APP_CONFIG = {
-  appVersion: "0.5.0",
+  appVersion: "0.6.0",
   // Google Tag Manager container ID, e.g. "GTM-ABC1234". Empty = analytics off (events still logged in the console).
   gtmId: "GTM-M9F4VMMJ",
   // Supabase Edge Function URL for the AI coach (week 2). Empty = the coach answers with a stub.

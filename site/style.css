@@ -377,3 +377,48 @@ body.booting .top, body.booting main, body.gated .top, body.gated main { display
 }
 .avatar { overflow: hidden; position: relative; }
 .avatar img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+
+/* ---------------------------------------------------------------- admin */
+.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin-bottom: 16px; overflow-x: auto; }
+.tab { background: none; color: var(--muted); border: 0; border-bottom: 2px solid transparent; border-radius: 0; padding: 10px 14px; white-space: nowrap; }
+.tab:hover { color: var(--text); }
+.tab[aria-selected="true"] { color: var(--accent); border-bottom-color: var(--accent); }
+.count-badge { display: inline-block; min-width: 20px; padding: 1px 7px; border-radius: 999px; background: var(--bad); color: #fff; font-size: 0.75rem; font-weight: 700; text-align: center; margin-left: 6px; }
+.toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-bottom: 14px; }
+.toolbar input[type="search"] { flex: 1 1 220px; }
+.user-cell { display: flex; align-items: center; gap: 10px; min-width: 220px; }
+.user-cell strong { display: block; font-weight: 600; }
+.q-row summary { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 16px; align-items: center; }
+.q-main { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.q-main .t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.q-nums { display: flex; flex-wrap: wrap; gap: 4px 12px; color: var(--muted); justify-content: flex-end; align-items: center; }
+.warn-text { color: var(--bad); font-weight: 700; }
+@media (max-width: 640px) { .q-row summary { grid-template-columns: minmax(0, 1fr); } .q-nums { justify-content: flex-start; } }
+.q-detail { padding: 0 14px 14px; }
+.report-list { display: grid; gap: 12px; }
+.report-card { border: 1px solid var(--line); border-left: 4px solid var(--bad); border-radius: var(--radius-sm); padding: 12px 14px; background: var(--surface); }
+.report-card.status-fixed { border-left-color: var(--good); } .report-card.status-dismissed { border-left-color: var(--line); }
+.report-top { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-bottom: 6px; }
+.status-pill { margin-left: auto; font-size: 0.75rem; font-weight: 700; padding: 2px 10px; border-radius: 999px; background: var(--surface-2); color: var(--muted); }
+.status-pill.open { background: var(--bad-soft); color: var(--bad); } .status-pill.fixed { background: var(--good-soft); color: var(--good); }
+blockquote.note { margin: 6px 0; padding: 8px 12px; border-left: 3px solid var(--line); background: var(--surface-2); border-radius: 0 8px 8px 0; font-size: 0.92rem; white-space: pre-wrap; }
+.report-card .actionbar { margin: 8px 0 0; }
+.activity.tall { height: 150px; }
+.activity .bars { display: flex; align-items: flex-end; gap: 1px; width: 100%; justify-content: center; }
+.activity .bars i { max-width: 12px; }
+.activity .bars i.alt, .legend .sw.alt { background: var(--d-visualize); }
+.legend { display: flex; gap: 16px; margin-top: 8px; }
+.legend .sw { display: inline-block; width: 10px; height: 10px; border-radius: 3px; background: var(--accent); margin-right: 6px; vertical-align: -1px; }
+
+/* ---------------------------------------------------------------- dialog */
+.dialog { border: 1px solid var(--line); border-radius: var(--radius); padding: 22px; background: var(--surface); color: var(--text);
+  width: min(480px, calc(100% - 32px)); box-shadow: 0 16px 48px rgba(0, 0, 0, .25); }
+.dialog::backdrop { background: rgba(10, 14, 24, .45); }
+.dialog h2 { margin-bottom: 4px; }
+.reasons { border: 0; padding: 0; margin: 12px 0; display: grid; gap: 6px; }
+.reasons label { display: flex; gap: 10px; align-items: center; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; }
+.reasons label:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }
+.reasons input { accent-color: var(--accent); width: 16px; height: 16px; margin: 0; padding: 0; }
+.dialog textarea { margin-top: 4px; }
+.dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+@media (max-width: 1024px) { .nav a { padding: 6px 2px; } .nav a span { font-size: 0.66rem; } }
