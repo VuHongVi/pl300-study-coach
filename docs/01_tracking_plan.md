@@ -47,6 +47,7 @@ first (version and date at the bottom).
 | `progress_deleted` | User deletes their saved progress | - | Q6 |
 | `question_flagged` | User flags or unflags a question for review | `question_id`, `skill_area`, `flagged` (0/1) | Q1 |
 
+*v0.4.1:* several Learn modules can be chosen together; `quiz_started.module` then lists them, comma-separated (for example `M03,M04`).
 *v0.4.0:* redesign. The interface is now in Vietnamese and opens on a new Home view (`virtual_page_view` with `page_path` `/home`); events and parameters are unchanged.
 *v0.3.0:* the quiz uses the 486-question bank; `difficulty` is no longer sent (the bank has no difficulty), `question_type`, `module`, `quiz_mode`, `pool`, `passed` and `question_flagged` are new.
 *v0.2.0:* account events added. `login_started` vs `login` measures how many sign-ins are abandoned at Google's consent screen.
