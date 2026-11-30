@@ -1,0 +1,22 @@
+name: supabase-keepalive
+# Free Supabase projects pause after 7 days without database activity. This sends one tiny query every 3 days.
+# It uses only the public URL and publishable key (the same ones in site/config.js); Row Level Security answers
+# "permission denied", which still counts as database activity, and no data is read.
+on:
+  schedule:
+    - cron: "17 2 */3 * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Query the database once
+        run: |
+          code=$(curl -s -o /dev/null -w "%{http_code}" \
+            "https://nnhuwrbuuboejwchbgjo.supabase.co/rest/v1/quiz_attempts?select=id&limit=1" \
+            -H "apikey: sb_publishable_LPZoX51PciGh_MnTYdGs3A_36z0YRGq")
+          echo "HTTP $code"
+          # 200 (empty) or 401 (RLS) both mean the database answered; 5xx or 000 means it is paused or down.
+          case "$code" in 200|401) exit 0;; *) exit 1;; esac
