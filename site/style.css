@@ -180,6 +180,18 @@ main { max-width: 1080px; margin: 0 auto; padding: 24px 16px 120px; }
 .chip[aria-pressed="true"] { border-color: var(--d, var(--accent)); color: var(--d, var(--accent)); background: color-mix(in srgb, var(--d, var(--accent)) 10%, var(--surface)); }
 .chip[aria-pressed="true"] .n { color: inherit; }
 .setup select { width: 100%; max-width: 560px; }
+fieldset.modules { border: 0; padding: 0; margin: 0; min-width: 0; }
+.modules .sel-count { text-transform: none; letter-spacing: 0; font-weight: 500; }
+.module-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 6px 12px; }
+.module-opt { display: flex; align-items: flex-start; gap: 10px; padding: 8px 10px; border: 1.5px solid var(--line); border-radius: 10px; cursor: pointer;
+  font-size: 0.9rem; line-height: 1.4; background: var(--surface); }
+.module-opt:hover { border-color: var(--d, var(--accent)); }
+.module-opt:has(input:checked) { border-color: var(--d, var(--accent)); background: color-mix(in srgb, var(--d, var(--accent)) 10%, var(--surface)); }
+.module-opt input { width: 18px; height: 18px; margin: 1px 0 0; accent-color: var(--d, var(--accent)); flex: none; padding: 0; }
+.module-opt .mt { flex: 1; min-width: 0; }
+.module-opt .mt strong { color: var(--d, var(--accent)); }
+.module-opt .n { color: var(--muted); font-size: 0.8rem; font-variant-numeric: tabular-nums; }
+.modules > button { margin-top: 8px; }
 .start-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; padding-top: 4px; }
 .start-bar button { padding: 12px 26px; font-size: 1rem; }
 
