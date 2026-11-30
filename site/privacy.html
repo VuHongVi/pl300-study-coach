@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Privacy - PL-300 Study Coach</title>
-  <link rel="stylesheet" href="style.css?v=0.4.1">
+  <link rel="stylesheet" href="style.css?v=0.5.0">
 </head>
 <body>
   <header class="top"><div class="top-inner">
@@ -22,9 +22,9 @@
 
     <h2>What is stored, and why</h2>
     <ul>
-      <li><strong>Account.</strong> If you sign in with Google, the app receives your Google account ID, name and email address
-        (scopes <code>openid</code>, <code>email</code>, <code>profile</code>) only to keep your progress across devices.
-        The trial mode creates an anonymous account with no personal data.</li>
+      <li><strong>Account.</strong> The app is used with a Google account. Signing in gives the app your Google account ID,
+        name, email address and profile picture (scopes <code>openid</code>, <code>email</code>, <code>profile</code>),
+        used only to identify you and keep your progress across devices.</li>
       <li><strong>Study data.</strong> Your quiz answers (right or wrong, time taken), flagged questions and the questions you ask
         the AI coach with its answers, stored in a Supabase database (Singapore). Each user can read only their own rows.</li>
       <li><strong>Analytics, only if you allow it.</strong> Google Analytics 4 receives usage events (page views, ratings,

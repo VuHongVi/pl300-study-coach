@@ -13,7 +13,7 @@ first (version and date at the bottom).
 | Q3 | How fast are answers, and how often do they fail? | Engineering | `answer_received`, `error_shown` |
 | Q4 | How do people use the site: which features, how long, do they come back? | Product | `virtual_page_view`, `session_start` (GA4 automatic), `quiz_started`, `quiz_completed` |
 | Q5 | How much does each answer cost? | Engineering | `answer_received` (`input_tokens`, `output_tokens`, `provider`) |
-| Q6 | Do trial users sign in to keep their progress, and where do sign-ins drop off? | Product | `sign_up`, `login_started`, `login`, `progress_deleted` |
+| Q6 | How many visitors who reach the sign-in screen sign in, and where do sign-ins drop off? | Product | `sign_up`, `login_started`, `login`, `progress_deleted` |
 
 ## Rules
 
@@ -41,12 +41,13 @@ first (version and date at the bottom).
 | `quiz_answered` | User submits one answer | `skill_area`, `question_type` (`single` / `multi` / `order` / `yesno` / `dropdown`), `module`, `quiz_mode`, `is_correct` (0/1), `time_to_answer_ms`, `question_id` | Q1 |
 | `quiz_completed` | Results are shown (all answered, ended early or time ran out) | `skill_area`, `quiz_length`, `score` (correct answers), `duration_ms`, `quiz_mode`, `passed` (0/1, pass mark 70%) | Q1, Q4 |
 | `error_shown` | The app shows an error | `error_type` (`network` / `rate_limit` / `provider` / `timeout` / `save_failed` / `progress_load` / `sign_in`), `provider` | Q3 |
-| `sign_up` | A trial (anonymous) account is created, on the first saved answer | `method` (`anonymous`) | Q6 |
+| `sign_up` | *Retired in v0.5.0* (was: an anonymous trial account was created) | `method` (`anonymous`) | Q6 |
 | `login_started` | User clicks *Sign in with Google* | `method` (`google`) | Q6 |
 | `login` | Google sign-in completes (new account or trial account upgraded) | `method` (`google`) | Q6 |
 | `progress_deleted` | User deletes their saved progress | - | Q6 |
 | `question_flagged` | User flags or unflags a question for review | `question_id`, `skill_area`, `flagged` (0/1) | Q1 |
 
+*v0.5.0:* Google sign-in is required. Signed-out visitors see the sign-in screen (`virtual_page_view` with `page_path` `/login`); the anonymous trial and `sign_up` are gone. Funnel for Q6: `/login` view -> `login_started` -> `login`.
 *v0.4.1:* several Learn modules can be chosen together; `quiz_started.module` then lists them, comma-separated (for example `M03,M04`).
 *v0.4.0:* redesign. The interface is now in Vietnamese and opens on a new Home view (`virtual_page_view` with `page_path` `/home`); events and parameters are unchanged.
 *v0.3.0:* the quiz uses the 486-question bank; `difficulty` is no longer sent (the bank has no difficulty), `question_type`, `module`, `quiz_mode`, `pool`, `passed` and `question_flagged` are new.

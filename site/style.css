@@ -325,3 +325,55 @@ span.correct { color: var(--good); font-weight: 600; } span.wrong { color: var(-
 .error { color: var(--bad); }
 .skeleton { color: var(--muted); padding: 24px 0; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+/* ---------------------------------------------------------------- sign-in screen */
+body.booting .top, body.booting main, body.gated .top, body.gated main { display: none; }
+.login { min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; padding: 32px 16px;
+  background:
+    radial-gradient(900px 500px at 0% 0%, color-mix(in srgb, var(--d-prepare) 16%, transparent), transparent 60%),
+    radial-gradient(700px 500px at 100% 100%, color-mix(in srgb, var(--d-model) 14%, transparent), transparent 60%),
+    var(--bg); }
+.login-wrap { width: 100%; max-width: 1040px; display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 48px; align-items: center; }
+.login-intro .brand { margin-bottom: 28px; }
+.login-intro h1 { font-size: clamp(2rem, 4.2vw, 3rem); line-height: 1.12; letter-spacing: -0.025em; margin-bottom: 14px; }
+.login-intro .grad { background: linear-gradient(90deg, var(--d-prepare), var(--d-model) 55%, var(--d-visualize));
+  -webkit-background-clip: text; background-clip: text; color: transparent; }
+.login-intro .lead { font-size: 1.05rem; color: var(--muted); max-width: 520px; margin-bottom: 24px; }
+.features { list-style: none; padding: 0; margin: 0 0 24px; display: grid; gap: 14px; }
+.features li { display: flex; gap: 14px; align-items: flex-start; }
+.features .fi { width: 40px; height: 40px; flex: none; border-radius: 12px; display: grid; place-items: center; font-size: 1.15rem;
+  background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow); }
+.features strong { display: block; font-weight: 600; }
+.features li > span:last-child { color: var(--muted); font-size: 0.92rem; line-height: 1.5; }
+.features li > span:last-child strong { color: var(--text); font-size: 1rem; }
+.domain-strip { display: flex; flex-wrap: wrap; gap: 8px; }
+.domain-strip span { font-size: 0.78rem; font-weight: 600; padding: 4px 10px; border-radius: 999px; color: var(--d);
+  background: color-mix(in srgb, var(--d) 12%, transparent); }
+.login-card { padding: 32px 28px; text-align: center; border-radius: 20px; }
+.login-badge { width: 60px; height: 60px; margin: 0 auto 14px; border-radius: 18px; display: grid; place-items: center; font-size: 1.8rem;
+  background: linear-gradient(135deg, var(--accent-soft), color-mix(in srgb, var(--d-model) 18%, var(--surface))); }
+.login-card h2 { font-size: 1.4rem; margin-bottom: 6px; }
+.login-card > p.muted { margin-bottom: 22px; }
+.google-btn { width: 100%; justify-content: center; gap: 12px; padding: 13px 18px; font-size: 1rem; font-weight: 600;
+  background: #fff; color: #1f1f1f; border: 1px solid #dadce0; border-radius: 12px; box-shadow: 0 1px 2px rgba(0, 0, 0, .08); }
+.google-btn:hover:not(:disabled) { background: #f8f9fb; border-color: #c4c7cc; box-shadow: 0 2px 8px rgba(0, 0, 0, .12); }
+.google-btn svg { width: 20px; height: 20px; flex: none; }
+.google-btn:disabled { opacity: .7; cursor: progress; }
+.login-error { margin: 12px 0 0; padding: 10px 12px; border-radius: 10px; background: var(--bad-soft); color: var(--bad); font-size: 0.9rem; text-align: left; }
+.login-points { list-style: none; padding: 0; margin: 22px 0 0; text-align: left; display: grid; gap: 8px; font-size: 0.9rem; color: var(--muted); }
+.login-points li { display: flex; gap: 8px; }
+.login-points li::before { content: "✓"; color: var(--good); font-weight: 700; }
+.login-foot { margin: 22px 0 0; padding-top: 16px; border-top: 1px solid var(--line); }
+@media (max-width: 860px) {
+  .login { place-items: start center; padding-top: 24px; }
+  .login-wrap { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .login-intro { display: contents; }
+  .login-intro .brand { order: 1; margin-bottom: 0; }
+  .login-intro h1 { order: 2; font-size: 1.7rem; margin: 0; }
+  .login-intro .lead { order: 3; margin: 0; font-size: 0.98rem; }
+  .login-card { order: 4; padding: 24px 20px; }
+  .features { order: 5; margin: 8px 0 0; }
+  .domain-strip { order: 6; }
+}
+.avatar { overflow: hidden; position: relative; }
+.avatar img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }

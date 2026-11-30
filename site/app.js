@@ -91,71 +91,135 @@
   document.getElementById("consent-decline").addEventListener("click", () => setConsent("denied"));
   document.getElementById("consent-reopen").addEventListener("click", (e) => { e.preventDefault(); banner.hidden = false; });
 
-  // ================================================================== account (Supabase Auth)
-  // A visitor gets an anonymous trial account the first time something needs saving. "Sign in with Google"
-  // links Google to that same account, so the trial progress is kept and follows them to other devices.
+  // ================================================================== account (Supabase Auth, Google only)
+  // The app is for signed-in learners: every visitor first sees the sign-in screen, and progress is stored
+  // per Google account. An older anonymous trial session in this browser is linked to Google on sign-in,
+  // so its answers are kept.
   const sb = window.supabase && CFG.supabaseUrl
     ? window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseKey, { auth: { flowType: "pkce" } })
     : null;
   let user = null;
-  let anonPending = null;
   const accountEl = document.getElementById("account");
+  const loginEl = document.getElementById("login");
   const authReady = sb
     ? sb.auth.getSession().then(({ data }) => { user = data.session ? data.session.user : null; })
     : Promise.resolve();
+  let loginError = null;
+  let signingIn = false;
 
+  function signedIn() { return !!(user && !user.is_anonymous); }
   function returnUrl() { return location.origin + location.pathname + location.hash; }
 
   async function ensureUser() {
     await authReady;
-    if (user) return user;
-    if (!anonPending) {
-      anonPending = sb.auth.signInAnonymously().then(({ data, error }) => {
-        anonPending = null;
-        if (error) throw error;
-        user = data.user;
-        track("sign_up", { method: "anonymous" });
-        renderAccount();
-        return user;
-      });
-    }
-    return anonPending;
+    if (signedIn()) return user;
+    throw new Error("not signed in");
   }
 
   async function signInWithGoogle() {
     await authReady;
+    signingIn = true; loginError = null; renderLogin();
     track("login_started", { method: "google" });
-    // Trial account: attach Google to it. Otherwise (or if that Google account already exists) a normal sign-in.
+    // An old trial session: attach Google to it. Otherwise (or if that Google account already exists) a normal sign-in.
+    let error = null;
     if (user && user.is_anonymous) {
-      const { error } = await sb.auth.linkIdentity({ provider: "google", options: { redirectTo: returnUrl() } });
+      ({ error } = await sb.auth.linkIdentity({ provider: "google", options: { redirectTo: returnUrl() } }));
       if (!error) return;
     }
-    await sb.auth.signInWithOAuth({ provider: "google", options: { redirectTo: returnUrl() } });
+    ({ error } = await sb.auth.signInWithOAuth({ provider: "google", options: { redirectTo: returnUrl() } }));
+    if (error) {
+      signingIn = false;
+      loginError = "Không mở được trang đăng nhập Google. Kiểm tra kết nối mạng rồi thử lại.";
+      track("error_shown", { error_type: "sign_in", provider: "google" });
+      renderLogin();
+    }
   }
 
   function displayName() {
-    if (!user || user.is_anonymous) return null;
+    if (!signedIn()) return null;
     const meta = user.user_metadata || {};
     return meta.full_name || meta.name || user.email || "Bạn";
   }
 
-  function renderAccount(note) {
+  function renderAccount() {
     if (!sb) return;
     accountEl.innerHTML = "";
     const name = displayName();
-    if (name) {
-      const av = el("span", "avatar", name.trim().slice(0, 1).toUpperCase());
-      av.setAttribute("aria-hidden", "true");
-      accountEl.append(av, el("span", "who", name),
-        btn("Đăng xuất", async () => { await sb.auth.signOut(); toast("Đã đăng xuất."); }, "ghost small"));
-    } else {
-      const who = el("span", "who", user ? "Đang dùng thử" : "Chưa đăng nhập");
-      who.title = "Tiến độ đang lưu ở tài khoản dùng thử trên trình duyệt này. Đăng nhập Google để giữ trên mọi thiết bị.";
-      const label = el("span", null, "Đăng nhập"); label.appendChild(el("span", "long", " Google"));
-      const login = btn(label, signInWithGoogle, "small"); login.title = "Đăng nhập bằng Google";
-      accountEl.append(who, login);
+    if (!name) return;
+    const meta = user.user_metadata || {};
+    const av = el("span", "avatar", name.trim().slice(0, 1).toUpperCase());
+    av.setAttribute("aria-hidden", "true");
+    if (meta.avatar_url && /^https:\/\//.test(meta.avatar_url)) {
+      const img = el("img"); img.src = meta.avatar_url; img.alt = ""; img.referrerPolicy = "no-referrer";
+      img.addEventListener("error", () => img.remove());
+      av.appendChild(img);
     }
-    if (note) accountEl.appendChild(el("span", "note", note));
+    const out = btn("Đăng xuất", async () => {
+      if (session && !session.finished && !confirm("Bạn đang làm bài. Đăng xuất bây giờ?")) return;
+      await sb.auth.signOut();
+      toast("Đã đăng xuất.");
+    }, "ghost small");
+    accountEl.append(av, el("span", "who", name), out);
+  }
+
+  // ---------------------------------------------------------------- sign-in screen
+  const G_LOGO = '<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>';
+
+  function renderLogin() {
+    const busy = signingIn || location.search.includes("code=");
+    loginEl.innerHTML = `
+      <div class="login-wrap">
+        <section class="login-intro" aria-labelledby="login-title">
+          <div class="brand"><span class="logo" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M6 19V11M12 19V5M18 19v-6"/></svg></span>
+            <span>PL-300 Study Coach<small>Power BI Data Analyst</small></span></div>
+          <h1 id="login-title">Ôn thi PL-300<br><span class="grad">chắc chắn hơn mỗi ngày</span></h1>
+          <p class="lead">Ngân hàng câu hỏi sát đề thật, giải thích bằng tiếng Việt và theo dõi tiến độ theo từng domain của đề thi Microsoft PL-300.</p>
+          <ul class="features">
+            <li><span class="fi" aria-hidden="true">📝</span><span><strong>486 câu hỏi, 5 dạng như đề thật</strong>Chọn một, chọn nhiều, sắp xếp, Yes/No, điền vào code DAX/M, kèm case study.</span></li>
+            <li><span class="fi" aria-hidden="true">💡</span><span><strong>Giải thích và mẹo thi tiếng Việt</strong>Mỗi câu có lời giải, mẹo nhận diện bẫy và link Microsoft Learn.</span></li>
+            <li><span class="fi" aria-hidden="true">📊</span><span><strong>Biết mình yếu ở đâu</strong>Độ chính xác theo 4 domain và 20 module, ôn lại câu sai và câu đã đánh dấu.</span></li>
+            <li><span class="fi" aria-hidden="true">⏱️</span><span><strong>Thi thử tính giờ</strong>50 câu trong 100 phút, chấm điểm như đề thi, đạt từ 70%.</span></li>
+          </ul>
+          <div class="domain-strip" aria-hidden="true">
+            <span class="d-prepare">Chuẩn bị dữ liệu</span><span class="d-model">Mô hình hóa</span><span class="d-visualize">Trực quan hóa</span><span class="d-manage">Quản lý &amp; bảo mật</span>
+          </div>
+        </section>
+        <section class="login-card card" aria-labelledby="login-card-title">
+          <div class="login-badge" aria-hidden="true">🎓</div>
+          <h2 id="login-card-title">Đăng nhập để bắt đầu</h2>
+          <p class="muted">Dùng tài khoản Google để lưu tiến độ và học tiếp trên mọi thiết bị.</p>
+          <button type="button" class="google-btn" id="google-login" ${busy ? "disabled" : ""}>
+            ${G_LOGO}<span>${busy ? "Đang chuyển tới Google..." : "Tiếp tục với Google"}</span>
+          </button>
+          <p class="login-error" role="alert" ${loginError ? "" : "hidden"}>${loginError ? esc(loginError) : ""}</p>
+          <ul class="login-points">
+            <li>Miễn phí, không cần tạo mật khẩu.</li>
+            <li>Ứng dụng chỉ nhận tên, email và ảnh đại diện Google của bạn.</li>
+            <li>Bạn có thể xóa toàn bộ dữ liệu học bất cứ lúc nào.</li>
+          </ul>
+          <p class="small muted login-foot">Khi tiếp tục, bạn đồng ý với <a href="privacy.html">chính sách quyền riêng tư</a>
+            · <a href="https://github.com/VuHongVi/pl300-study-coach" target="_blank" rel="noopener">Mã nguồn</a></p>
+        </section>
+      </div>`;
+    const b = document.getElementById("google-login");
+    if (b) b.addEventListener("click", () => signInWithGoogle());
+  }
+
+  // Signed-out visitors see only the sign-in screen.
+  let gateShown = false;
+  function applyGate() {
+    const gated = !!sb && !signedIn();
+    document.body.classList.remove("booting");
+    document.body.classList.toggle("gated", gated);
+    loginEl.hidden = !gated;
+    if (gated) {
+      renderLogin();
+      document.title = "Đăng nhập · PL-300 Study Coach";
+      if (!gateShown) { gateShown = true; track("virtual_page_view", { page_path: "/login", page_title: "Login" }); }
+    } else {
+      gateShown = false;
+    }
+    return gated;
   }
 
   if (sb) {
@@ -163,31 +227,34 @@
     const back = new URLSearchParams(location.search);
     if (back.get("error_code") === "identity_already_exists") {
       history.replaceState(null, "", location.pathname + location.hash);
+      signingIn = true;
       sb.auth.signInWithOAuth({ provider: "google", options: { redirectTo: returnUrl() } });
     } else if (back.get("error")) {
       history.replaceState(null, "", location.pathname + location.hash);
       track("error_shown", { error_type: "sign_in", provider: "google" });
-      authReady.then(() => renderAccount("Đăng nhập Google chưa hoàn tất, hãy thử lại."));
+      loginError = back.get("error") === "access_denied"
+        ? "Bạn đã hủy đăng nhập Google. Bấm nút bên dưới để thử lại."
+        : "Đăng nhập Google chưa hoàn tất, hãy thử lại.";
     }
-    sb.auth.onAuthStateChange((event, session) => {
+    sb.auth.onAuthStateChange((event, authSession) => {
       const before = user;
-      user = session ? session.user : null;
+      user = authSession ? authSession.user : null;
       if (event === "SIGNED_IN" || event === "USER_UPDATED") {
-        if (user && !user.is_anonymous && (!before || before.is_anonymous)) track("login", { method: "google" });
+        if (signedIn() && (!before || before.is_anonymous)) track("login", { method: "google" });
         if (location.search.includes("code=")) history.replaceState(null, "", location.pathname + location.hash);
       }
+      const changed = (before && before.id) !== (user && user.id) ||
+        !!(before && before.is_anonymous) !== !!(user && user.is_anonymous);
+      if (!changed) return;
+      signingIn = false;
       renderAccount();
-      const changed = (before && before.id) !== (user && user.id);
-      // The trial account created for this visitor's first answer owns the answers already in memory: keep them.
-      const firstTrial = !before && user && user.is_anonymous;
-      if (changed && !firstTrial) {
-        if (session && !session.finished) staleStudy = true;  // swap the history after the running quiz
-        else { studyData = null; studyPromise = null; }
-        // Supabase advises against awaiting its own calls inside this callback.
-        setTimeout(() => { const v = currentView(); if (v === "home" || v === "progress") route(true); }, 0);
-      }
+      if (session && !session.finished && signedIn()) { staleStudy = true; return; }  // reload the history after the quiz
+      studyData = null; studyPromise = null;
+      if (!signedIn()) session = null;
+      // Supabase advises against awaiting its own calls inside this callback.
+      setTimeout(() => route(true), 0);
     });
-    authReady.then(() => renderAccount());
+    authReady.then(() => { renderAccount(); });
   }
 
   // ================================================================== study data (question bank + history)
@@ -307,6 +374,7 @@
   }
   function go(view) { if (currentView() === view) route(); else location.hash = "#/" + view; }
   function route(silent) {
+    if (applyGate()) return;
     const name = currentView();
     document.querySelectorAll(".view").forEach((s) => { s.hidden = s.id !== "view-" + name; });
     document.querySelectorAll(".nav a").forEach((a) => {
@@ -421,11 +489,6 @@
     next.appendChild(list);
     frag.appendChild(next);
 
-    if (user && user.is_anonymous) {
-      const p = el("p", "small muted section");
-      p.textContent = "Tiến độ đang lưu ở tài khoản dùng thử trên trình duyệt này. Đăng nhập Google (góc trên) để giữ trên mọi thiết bị.";
-      frag.appendChild(p);
-    }
     homeEl.replaceChildren(frag);
   }
 
@@ -594,7 +657,6 @@
       deadline: opts.mode === "exam" ? Date.now() + questions.length * EXAM_SECONDS_PER_QUESTION * 1000 : null,
       finished: false, checked: false,
     };
-    if (sb) ensureUser().catch(() => {});
     const area = opts.domain === "all" || !opts.domain ? "mixed" : DOMAINS[opts.domain].area;
     track("quiz_started", { skill_area: area, quiz_length: questions.length, quiz_mode: opts.mode,
       pool: opts.pool || "all", module: opts.module || "all" });
@@ -1063,7 +1125,6 @@
     frag.appendChild(mc);
 
     const foot = el("div", "section");
-    if (user && user.is_anonymous) foot.appendChild(el("p", "small muted", "Tiến độ đang lưu ở tài khoản dùng thử trên trình duyệt này. Đăng nhập Google (góc trên) để giữ trên mọi thiết bị."));
     foot.appendChild(btn("Xóa toàn bộ tiến độ", deleteProgress, "danger small"));
     frag.appendChild(foot);
     progressEl.replaceChildren(frag);
@@ -1178,5 +1239,5 @@
     ask(q, false);
   });
 
-  route();
+  authReady.then(() => route());
 })();
