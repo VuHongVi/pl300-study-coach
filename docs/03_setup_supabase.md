@@ -37,3 +37,13 @@ without data loss.
 
 ## 5. AI backend (week 2)
 The `ask` Edge Function holds the Gemini key as a secret (Edge Functions -> Secrets, `GEMINI_API_KEY`).
+
+## 6. Admin (app 0.6.0)
+Run [`supabase/migrations/002_admin.sql`](../supabase/migrations/002_admin.sql) in the SQL Editor. It creates the
+`admins` table (the owner's Google account is added by email), `is_admin()`, the `question_reports` table and four
+admin-only functions (`admin_overview`, `admin_users`, `admin_question_stats`, `admin_reports`). Each function checks
+`is_admin()` first; called without the admin role they fail with `42501 forbidden`.
+
+To add another admin later: `insert into public.admins (user_id) select id from auth.users where email = '...';`
+
+Since 0.5.0, **Allow anonymous sign-ins** is off (Authentication -> Sign In / Providers): the app requires Google sign-in.
