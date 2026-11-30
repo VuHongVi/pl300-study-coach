@@ -40,7 +40,7 @@ In the BigQuery Sandbox, tables expire after 60 days: the analysis step keeps a 
 | GA4 property | PL-300 Study Coach, property `566099149` (Vietnam time, VND) |
 | Web stream | `pl300-web`, measurement ID `G-RPZ31H43E2`; enhanced measurement without history page changes, site search or form interactions |
 | Custom definitions | 11 event dimensions (`question_type`, `module`, `quiz_mode`, `method` added for 0.3.0), 5 event metrics (`latency_ms`, `time_to_answer_ms` in milliseconds) |
-| GTM container | `GTM-M9F4VMMJ`, version 4 published (2 tags, 1 trigger, 33 Data Layer Variables; v3 added the account events, v4 the quiz parameters of app 0.3.0) |
+| GTM container | `GTM-M9F4VMMJ`, version 5 published (2 tags, 1 trigger, 33 Data Layer Variables; v3 added the account events, v4 the quiz parameters of app 0.3.0, v5 `question_reported`) |
 | Consent | basic consent mode: `site/index.html` loads GTM only after the visitor clicks *Allow*, so nothing reaches Google before consent |
 | BigQuery | daily export to Google Cloud project `pl300-study-coach` (BigQuery Sandbox, no billing account, US); dataset `analytics_566099149` |
 
