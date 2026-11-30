@@ -178,8 +178,11 @@
       }
       renderAccount();
       const changed = (before && before.id) !== (user && user.id);
-      if (changed) {
-        studyData = null;  // another account: reload its history
+      // The trial account created for this visitor's first answer owns the answers already in memory: keep them.
+      const firstTrial = !before && user && user.is_anonymous;
+      if (changed && !firstTrial) {
+        if (session && !session.finished) staleStudy = true;  // swap the history after the running quiz
+        else { studyData = null; studyPromise = null; }
         // Supabase advises against awaiting its own calls inside this callback.
         setTimeout(() => { const v = currentView(); if (v === "home" || v === "progress") route(true); }, 0);
       }
@@ -200,6 +203,9 @@
   let bank = null;           // { questions, byId, cases, moduleTitle, moduleDomain }
   let studyData = null;      // { attempts: [...], last: {qid: bool}, flags: Set }
   let studyPromise = null;
+  let staleStudy = false;    // the signed-in account changed during a quiz
+  function emptyStudy() { return { attempts: [], last: {}, flags: new Set() }; }
+  function study() { if (!studyData) studyData = emptyStudy(); return studyData; }
 
   async function loadBank() {
     if (bank) return bank;
@@ -221,8 +227,9 @@
   async function loadStudy() {
     if (studyData) return studyData;
     if (!studyPromise) {
+      const forUser = user ? user.id : null;
       studyPromise = (async () => {
-        const data = { attempts: [], last: {}, flags: new Set() };
+        const data = emptyStudy();
         if (sb) {
           await authReady;
           if (user) {
@@ -237,8 +244,9 @@
           }
         }
         data.attempts.forEach((x) => { data.last[x.question_id] = x.is_correct; });
-        studyData = data;
         studyPromise = null;
+        if ((user ? user.id : null) !== forUser) return study();  // the account changed meanwhile: drop this result
+        studyData = data;
         return data;
       })().catch((e) => { studyPromise = null; throw e; });
     }
@@ -436,7 +444,7 @@
   const quizEl = document.getElementById("quiz");
   let session = null;        // the running quiz, or null
   let showVi = false;
-  const setup = { mode: "practice", domain: "all", module: "all", pool: "all", length: "10" };
+  const setup = { mode: "practice", domain: "all", modules: [], pool: "all", length: "10" };  // modules: [] = all
 
   function startQuiz() {
     if (session && !session.finished) { renderQuestion(); return; }
@@ -448,7 +456,7 @@
     const s = studyData;
     return bank.questions.filter((q) =>
       (o.domain === "all" || !o.domain || q.domain === o.domain) &&
-      (o.module === "all" || !o.module || q.module === o.module) &&
+      (o.modules && o.modules.length ? o.modules.includes(q.module) : (o.module === "all" || !o.module || q.module === o.module)) &&
       (o.pool === "all" || !o.pool ||
         (o.pool === "new" && !(q.id in s.last)) ||
         (o.pool === "wrong" && s.last[q.id] === false) ||
@@ -462,7 +470,8 @@
     const opts = Object.assign({ mode: "practice", domain: "all", module: "all", pool: "all", length: 10 }, o);
     const pool = matching(opts);
     if (!pool.length) { toast("Không có câu nào phù hợp."); return; }
-    Object.assign(setup, { mode: opts.mode, domain: opts.domain, module: opts.module, pool: opts.pool, length: String(opts.length) });
+    Object.assign(setup, { mode: opts.mode, domain: opts.domain, modules: opts.module && opts.module !== "all" ? [opts.module] : [],
+      pool: opts.pool, length: String(opts.length) });
     beginSession(shuffle(pool.slice()).slice(0, Math.min(pool.length, opts.length)), opts);
     go("quiz");
   }
@@ -507,27 +516,42 @@
     const domBox = el("div");
     domBox.appendChild(el("div", "label", "Domain"));
     const domChips = el("div", "chips");
-    domChips.appendChild(chip("Tất cả", bank.questions.length, setup.domain === "all", () => { setup.domain = "all"; setup.module = "all"; redraw(); }));
+    domChips.appendChild(chip("Tất cả", bank.questions.length, setup.domain === "all", () => { setup.domain = "all"; setup.modules = []; redraw(); }));
     DOMAIN_KEYS.forEach((k) => {
       const n = bank.questions.filter((q) => q.domain === k).length;
-      domChips.appendChild(chip(DOMAINS[k].vi, n, setup.domain === k, () => { setup.domain = k; setup.module = "all"; redraw(); }, "d-" + k));
+      domChips.appendChild(chip(DOMAINS[k].vi, n, setup.domain === k, () => { setup.domain = k; setup.modules = []; redraw(); }, "d-" + k));
     });
     domBox.appendChild(domChips);
 
     // module
-    const modBox = el("div");
-    const lab = el("label", "label", "Module Microsoft Learn"); lab.htmlFor = "q-module";
-    const sel = el("select"); sel.id = "q-module";
-    const mods = [...new Set(bank.questions.filter((q) => setup.domain === "all" || q.domain === setup.domain).map((q) => q.module))].sort();
-    [["all", "Tất cả module"]].concat(mods.map((id) => [id, id + " · " + (bank.moduleTitle[id] || id)])).forEach(([v, t]) => {
-      const o = el("option", null, t); o.value = v; sel.appendChild(o);
+    // module: tick any number of Microsoft Learn modules; none ticked = all modules
+    const modBox = el("fieldset", "modules");
+    const legend = el("legend", "label", "Module Microsoft Learn ");
+    legend.appendChild(el("span", "sel-count", setup.modules.length ? "· đã chọn " + setup.modules.length : "· tất cả"));
+    modBox.appendChild(legend);
+    const inDomain = bank.questions.filter((q) => setup.domain === "all" || q.domain === setup.domain);
+    const perModule = {};
+    inDomain.forEach((q) => { perModule[q.module] = (perModule[q.module] || 0) + 1; });
+    const grid = el("div", "module-grid");
+    Object.keys(perModule).sort().forEach((id) => {
+      const row = el("label", "module-opt d-" + bank.moduleDomain[id]);
+      const cb = el("input"); cb.type = "checkbox"; cb.value = id; cb.checked = setup.modules.includes(id);
+      cb.addEventListener("change", () => {
+        setup.modules = cb.checked ? setup.modules.concat(id) : setup.modules.filter((m) => m !== id);
+        redraw();
+      });
+      const txt = el("span", "mt");
+      txt.append(el("strong", null, id), " " + (bank.moduleTitle[id] || ""));
+      row.append(cb, txt, el("span", "n", String(perModule[id])));
+      grid.appendChild(row);
     });
-    sel.value = setup.module;
-    sel.addEventListener("change", () => { setup.module = sel.value; redraw(); });
-    modBox.append(lab, sel);
+    modBox.appendChild(grid);
+    if (setup.modules.length) {
+      modBox.appendChild(btn("Bỏ chọn tất cả module", () => { setup.modules = []; redraw(); }, "ghost small"));
+    }
 
     // pool
-    const base = { domain: setup.domain, module: setup.module };
+    const base = { domain: setup.domain, modules: setup.modules };
     const poolBox = el("div");
     poolBox.appendChild(el("div", "label", "Câu hỏi"));
     const poolChips = el("div", "chips");
@@ -551,7 +575,8 @@
     const bar = el("div", "start-bar");
     const start = btn("Bắt đầu " + n + " câu", () => {
       beginSession(shuffle(pool.slice()).slice(0, n),
-        { mode: setup.mode, pool: setup.pool, domain: setup.domain, module: setup.module });
+        { mode: setup.mode, pool: setup.pool, domain: setup.domain, modules: setup.modules.slice(),
+          module: setup.modules.length ? setup.modules.slice().sort().join(",") : "all" });
     });
     start.disabled = n === 0;
     bar.append(start, el("span", "small muted", n === 0 ? "Không có câu nào khớp bộ lọc." :
@@ -609,7 +634,7 @@
     if (session.deadline) { const t = el("span", "timer"); t.id = "q-timer"; t.setAttribute("aria-label", "Thời gian còn lại"); tools.appendChild(t); }
     const vi = btn(showVi ? "EN" : "VI", () => { showVi = !showVi; rerenderStem(q); vi.textContent = showVi ? "EN" : "VI"; }, "secondary small");
     vi.title = "Dịch đề sang tiếng Việt (phím V)";
-    const flagged = studyData.flags.has(q.id);
+    const flagged = study().flags.has(q.id);
     const fl = btn(flagged ? "Đã đánh dấu" : "Đánh dấu", () => toggleFlag(q, fl), flagged ? "flagged small" : "secondary small");
     fl.title = "Lưu câu này để xem lại (phím F)";
     tools.append(vi, fl);
@@ -800,8 +825,8 @@
       is_correct: correct ? 1 : 0, time_to_answer_ms: ms, question_id: q.id });
     saveAttempt({ session_id: session.id, question_id: q.id, skill_area: area, module: q.module, question_type: q.type,
       mode: session.opts.mode, is_correct: correct, time_to_answer_ms: ms });
-    studyData.last[q.id] = correct;
-    studyData.attempts.push({ question_id: q.id, is_correct: correct, created_at: new Date().toISOString(), skill_area: area, module: q.module });
+    study().last[q.id] = correct;
+    study().attempts.push({ question_id: q.id, is_correct: correct, created_at: new Date().toISOString(), skill_area: area, module: q.module });
     if (session.opts.mode === "exam") { nextQuestion(); return; }
 
     // Practice: show the result and the explanation, then Next.
@@ -836,8 +861,8 @@
   }
 
   async function toggleFlag(q, button) {
-    const on = !studyData.flags.has(q.id);
-    if (on) studyData.flags.add(q.id); else studyData.flags.delete(q.id);
+    const on = !study().flags.has(q.id);
+    if (on) study().flags.add(q.id); else study().flags.delete(q.id);
     track("question_flagged", { question_id: q.id, skill_area: DOMAINS[q.domain].area, flagged: on ? 1 : 0 });
     if (button) { button.textContent = on ? "Đã đánh dấu" : "Đánh dấu"; button.className = on ? "flagged small" : "secondary small"; }
     toast(on ? "Đã đánh dấu câu " + q.id + " để xem lại." : "Đã bỏ đánh dấu.");
@@ -877,6 +902,7 @@
   function finishSession(timedOut) {
     if (!session || session.finished) return;
     session.finished = true;
+    if (staleStudy) { staleStudy = false; studyData = null; studyPromise = null; }
     const s = session;
     const total = s.questions.length;
     const score = s.answers.filter((a) => a.correct).length;
