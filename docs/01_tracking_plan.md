@@ -50,6 +50,8 @@ first (version and date at the bottom).
 | `report_resolved` | Admin marks a report fixed, dismissed or open again (dataLayer only, not sent to GA4) | `question_id`, `error_type` (new status) | - |
 
 *v0.6.0:* admin pages and question error reports. `question_reported` reuses the `error_type` parameter for the reason, so GTM only needs the event name added to its trigger. Admin page views are `virtual_page_view` with `page_path` `/admin`.
+
+*v0.6.1:* practice quizzes show a question map (right, wrong, fixed on retry) and let the learner retry a wrong question at once. Retries are not tracked or saved: the first answer stays the score, so `quiz_answered` and `quiz_attempts` keep measuring first-try accuracy.
 *v0.5.0:* Google sign-in is required. Signed-out visitors see the sign-in screen (`virtual_page_view` with `page_path` `/login`); the anonymous trial and `sign_up` are gone. Funnel for Q6: `/login` view -> `login_started` -> `login`.
 *v0.4.1:* several Learn modules can be chosen together; `quiz_started.module` then lists them, comma-separated (for example `M03,M04`).
 *v0.4.0:* redesign. The interface is now in Vietnamese and opens on a new Home view (`virtual_page_view` with `page_path` `/home`); events and parameters are unchanged.
