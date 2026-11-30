@@ -578,7 +578,7 @@
               {
                 "type": "TEMPLATE",
                 "key": "arg1",
-                "value": "^(virtual_page_view|consent_updated|question_asked|answer_received|answer_rated|doc_link_clicked|explain_more_clicked|quiz_started|quiz_answered|quiz_completed|error_shown|sign_up|login_started|login|progress_deleted|question_flagged)$"
+                "value": "^(virtual_page_view|consent_updated|question_asked|answer_received|answer_rated|doc_link_clicked|explain_more_clicked|quiz_started|quiz_answered|quiz_completed|error_shown|sign_up|login_started|login|progress_deleted|question_flagged|question_reported)$"
               }
             ]
           }

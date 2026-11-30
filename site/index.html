@@ -8,8 +8,8 @@
   <meta name="theme-color" content="#2b5fd9">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%232b5fd9'/%3E%3Cpath d='M9 22V12m7 10V8m7 14v-6' stroke='white' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
   <link rel="preload" href="fonts/be-vietnam-pro-vietnamese-400-normal.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="style.css?v=0.5.0">
-  <script src="config.js?v=0.5.0"></script>
+  <link rel="stylesheet" href="style.css?v=0.6.0">
+  <script src="config.js?v=0.6.0"></script>
   <script>
     // Consent Mode v2: everything denied until the visitor chooses (see docs/01_tracking_plan.md, rule 4).
     window.dataLayer = window.dataLayer || [];
@@ -60,6 +60,9 @@
         <a href="#/about" data-view="about">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg>
           <span>Giới thiệu</span></a>
+        <a href="#/admin" data-view="admin" id="nav-admin" hidden>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4 6v6c0 4.5 3.4 8.2 8 9 4.6-.8 8-4.5 8-9V6z"/><path d="m9 12 2 2 4-4"/></svg>
+          <span>Quản trị</span></a>
       </nav>
       <div id="account" class="account" aria-live="polite"></div>
     </div>
@@ -98,6 +101,10 @@
       </form>
     </section>
 
+    <section id="view-admin" class="view" hidden>
+      <div id="admin"></div>
+    </section>
+
     <section id="view-about" class="view prose" hidden>
       <div class="page-head">
         <h1>Giới thiệu</h1>
@@ -126,8 +133,28 @@
     </div>
   </div>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <dialog id="report-dialog" class="dialog" aria-labelledby="report-title">
+    <form method="dialog" id="report-form">
+      <h2 id="report-title">Báo lỗi câu hỏi <span id="report-qid" class="muted"></span></h2>
+      <p class="muted small">Cảm ơn bạn! Admin sẽ xem và sửa câu hỏi.</p>
+      <fieldset class="reasons">
+        <legend class="sr-only">Lý do</legend>
+        <label><input type="radio" name="reason" value="wrong_answer" required> Đáp án có vẻ sai</label>
+        <label><input type="radio" name="reason" value="unclear"> Đề bài khó hiểu hoặc thiếu thông tin</label>
+        <label><input type="radio" name="reason" value="typo"> Lỗi chính tả, lỗi hiển thị</label>
+        <label><input type="radio" name="reason" value="outdated"> Nội dung đã cũ so với Power BI hiện tại</label>
+        <label><input type="radio" name="reason" value="other"> Khác</label>
+      </fieldset>
+      <label for="report-note" class="small muted">Mô tả thêm (không bắt buộc)</label>
+      <textarea id="report-note" rows="3" maxlength="1000" placeholder="Ví dụ: theo tài liệu Microsoft Learn thì đáp án đúng là B vì..."></textarea>
+      <div class="dialog-actions">
+        <button type="button" class="secondary" id="report-cancel">Hủy</button>
+        <button type="submit" id="report-send">Gửi báo lỗi</button>
+      </div>
+    </form>
+  </dialog>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-  <script src="app.js?v=0.5.0"></script>
+  <script src="app.js?v=0.6.0"></script>
 </body>
 </html>
