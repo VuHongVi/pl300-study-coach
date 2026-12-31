@@ -2,21 +2,23 @@
 
 A web app I built to practise for the Microsoft **PL-300 (Power BI Data Analyst)** exam, with tracking designed before the first screen. The app is in Vietnamese.
 
-## What works today
+**I no longer use or maintain it.** The database behind the sign-in is offline, so signing in and saving progress do not work. The code and the tracking plan stay here as a record.
+
+## What I built
 
 - 486 practice questions in five formats, each with an explanation and a link to its page on Microsoft Learn.
 - Practice mode and a timed exam mode, with filters by exam area, by module and by history (new, wrong, flagged).
 - Google sign-in, saved progress, and admin pages for reported questions.
 - A [tracking plan](docs/01_tracking_plan.md) that starts from questions, then events, sent through Google Tag Manager to GA4.
 
-## Not built yet
+## What I did not build
 
-- The AI coach that answers from Microsoft Learn. The screen exists and says it is in development.
+- The AI coach that answers from Microsoft Learn. Only the screen exists.
 - The analysis of the tracking data in BigQuery and a Looker Studio dashboard.
 
 ```
-Web app (GitHub Pages) -> Google Tag Manager -> GA4        works
-GA4 -> BigQuery -> SQL -> Looker Studio                    planned
+Web app (GitHub Pages) -> Google Tag Manager -> GA4        built
+GA4 -> BigQuery -> SQL -> Looker Studio                    not built
 ```
 
 **Privacy:** no question or answer text is ever sent to analytics - only lengths, timings, ratings and the
